@@ -198,7 +198,7 @@ def parse_open_orders(answer: Any, coin: str) -> list[OpenOrder]:
                 oid=_field(o, "oid", int), cloid=cloid, is_buy=side == "B", sz=sz,
                 reduce_only=_field(o, "reduceOnly", bool), is_trigger=_field(o, "isTrigger", bool),
                 order_type=_field(o, "orderType", str), is_position_tpsl=_field(o, "isPositionTpsl", bool),
-                orig_sz=orig, dormant=o["oid"] in legs or o.get("triggerCondition") == "Triggered",
+                orig_sz=orig, dormant=o["oid"] in legs or str(o.get("triggerCondition")).lower() == "triggered",
             )
         )  # fmt: skip
     return out
@@ -240,7 +240,7 @@ class Book:
             out.append(
                 f"  covered by oid {c.oid}"
                 if c
-                else f"UNPROTECTED: position {self.position} has no live stop"
+                else f"UNPROTECTED: position {self.position} has no live stop of the whole position"
             )
         return out
 
@@ -442,7 +442,9 @@ class _Run:
         if tried is not None:
             tried.add(b.position)
         if sl is None:
-            self.out(f"UNPROTECTED: position {b.position} has no live stop; give --sl to protect it")
+            self.out(
+                f"UNPROTECTED: position {b.position} has no live stop of the whole position; give --sl to protect it"
+            )
             return False
         long = b.position > 0
         if why := od.leg_refusal("sl", sl, long=long, ref_px=market.mark_px):

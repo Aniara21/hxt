@@ -85,12 +85,12 @@ printed on every run and works only after you approve it, once, in your wallet. 
 
 ## Know before you trade
 
-- Early software. Orders have been placed and cancelled on the test network; fills are tested only in simulation, and nothing
-  has run on mainnet yet. Start small.
+- Early software. On the test network an order has filled and its stop was placed and read back; no stop has been seen to
+  fire there yet, and nothing has run on mainnet. Start small.
 - These are leveraged derivatives. You can lose all your margin, and price can gap through a stop.
 - With `--watch`, a new fill can wait up to 5 seconds or so for its stop.
 - A market whose hours `hxt` does not know is reduce-only until you set them under `[sessions]`.
 - Whether you may trade here depends on the venue's terms, the market deployer's terms and your local law. That is yours to
   check.
 
-Not affiliated with Hyperliquid or any market deployer. Not financial advice. [MIT licence](LICENSE), no warranty.
+Not affiliated with Hyperliquid or any market deployer. HYPERLIQUID is a trademark of Hyper Foundation. Not financial advice. [MIT licence](LICENSE), no warranty.

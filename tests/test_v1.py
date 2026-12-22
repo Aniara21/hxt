@@ -111,6 +111,8 @@ def test_a_fixed_size_stop_as_the_venue_lists_it_is_not_cover():
 
 
 def test_a_stop_the_venue_calls_triggered_is_not_cover():
+    b = book(2, row(**WHOLE, triggerCondition="triggered"))
+    assert b.cover is None
     b = book(2, row(**WHOLE, triggerCondition="Triggered"))
     assert not b.covered
 
@@ -170,6 +172,11 @@ def test_status_flat_is_0_and_a_bare_position_is_unprotected():
     r = v1.status(FakeV1(Scenario("bare", prior=D(2))), COIN)
     assert r.code == v1.UNPROTECTED and "UNPROTECTED" in text(r)
     assert v1.status(FakeV1(Scenario("covered", prior=D(2), prior_stop=D(0))), COIN).code == v1.OK
+
+
+def test_a_position_under_a_sized_stop_is_not_told_it_has_no_stop():
+    r = v1.status(FakeV1(Scenario("sized", prior=D(2), prior_stop=D(2))), COIN)
+    assert r.code == v1.UNPROTECTED and "no live stop of the whole position" in text(r)
 
 
 def test_status_sends_nothing():
