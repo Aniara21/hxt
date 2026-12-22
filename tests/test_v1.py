@@ -31,6 +31,13 @@ def row(**kw):
     return base
 
 
+WHOLE = {
+    "isPositionTpsl": True,
+    "sz": "0.0",
+    "origSz": "0.0",
+}  # how the venue lists a stop of the whole position
+
+
 def book(pos, *rows):
     return v1.Book(
         position=D(pos),
@@ -54,8 +61,8 @@ def text(r):
 # --- what covers -------------------------------------------------------------------------------------------------
 
 
-def test_an_untriggered_full_size_position_stop_on_the_closing_side_covers():
-    p = {"isPositionTpsl": True}
+def test_an_untriggered_whole_position_stop_on_the_closing_side_covers():
+    p = WHOLE
     assert book(2, row(**p)).covered and book(-2, row(side="B", **p)).covered and book(0).covered
 
 
@@ -63,19 +70,62 @@ def test_an_untriggered_full_size_position_stop_on_the_closing_side_covers():
     "r",
     [
         row(),  # a plain stop: it may be a child still listed after its parent went (the fourth read's 1)
-        row(orderType="Take Profit Market", isPositionTpsl=True),  # a take-profit is not a stop
-        row(side="B", isPositionTpsl=True),  # the opening side
-        row(sz="1.5", isPositionTpsl=True),  # smaller than the position
-        row(reduceOnly=False, isPositionTpsl=True),
+        row(orderType="Take Profit Market", **WHOLE),  # a take-profit is not a stop
+        row(side="B", **WHOLE),  # the opening side
+        row(sz="2", isPositionTpsl=True),  # a size the venue never lists on one: not the stop v1 knows
+        row(reduceOnly=False, **WHOLE),
+        row(isTrigger=False, orderType="Limit", **WHOLE),  # a stop-limit that has triggered and rests
         row(
-            isTrigger=False, orderType="Limit", isPositionTpsl=True
-        ),  # a stop-limit that has triggered and rests
-        row(isPositionTpsl=True, sz="0.0"),  # a position stop's size not read as the whole position
-        row(isPositionTpsl=True, sz="1"),  # a position stop with a small explicit size
+            isPositionTpsl=True, sz="0.0"
+        ),  # placed with a size and nothing of it left: not the whole position
+        row(isPositionTpsl=True, sz="0.0", origSz=None),  # a zero the listing does not explain
+        row(isPositionTpsl=True, sz="0.0", origSz="sNaN"),
+        row(sz="0.0", origSz="0.0"),  # a zero on a plain stop says nothing
     ],
 )
 def test_what_does_not_cover(r):
     assert not book(2, r).covered
+
+
+@pytest.mark.parametrize("held", [2, 700])
+def test_a_position_stop_listed_with_size_zero_covers_the_whole_position(held):
+    """The venue lists a TP/SL "of the entire position" with `sz` and `origSz` zero; when it fires it closes all of it."""
+    b = book(held, row(**WHOLE))
+    assert b.covered and "whole position" in b.lines()[1] and " 0.0" not in b.lines()[1]
+
+
+def test_the_stop_v1_sends_is_of_the_whole_position_and_is_read_back_as_cover():
+    """The venue lists a stop sent with a size as a plain one, so v1 could never see its own (2026-12-22)."""
+    fake = FakeV1(Scenario("bare", prior=D(2)))
+    for _ in range(2):
+        r = v1.protect(fake, COIN, sl=SL, tp=TP, cloid=cloids())
+        assert r.code == v1.OK and len(fake.sent) == 1, text(r)
+    assert [o["s"] for o in fake.sent[0]["orders"]] == ["0", "0"]
+    fake.pos = D(700)  # it follows the position: nothing to resize
+    assert v1.status(fake, COIN).code == v1.OK and fake.covered()
+
+
+def test_a_fixed_size_stop_as_the_venue_lists_it_is_not_cover():
+    fake = FakeV1(Scenario("sized", prior=D(2), prior_stop=D(2)))
+    assert v1.status(fake, COIN).code == v1.UNPROTECTED
+
+
+def test_a_stop_the_venue_calls_triggered_is_not_cover():
+    b = book(2, row(**WHOLE, triggerCondition="Triggered"))
+    assert not b.covered
+
+
+def test_a_leg_waiting_on_a_resting_entry_is_not_cover_though_listed_as_a_position_stop():
+    """The venue lists a zero-size leg of an entry that has not filled on its own too, with `isPositionTpsl` true;
+    only the entry's `children` tell it from a live stop (mainnet, 2026-12-22)."""
+    leg = row(oid=7, **WHOLE)
+    entry = row(oid=6, isTrigger=False, orderType="Limit", reduceOnly=False, side="B", children=[leg])
+    assert not book(2, entry, leg).covered and not book(2, leg, entry).covered
+    live = row(oid=8, **WHOLE)
+    assert book(2, entry, leg, live).cover.oid == 8
+    for bad in ("x", [{"oid": "7"}], [3]):
+        with pytest.raises(ex.TransportUnknown):
+            v1.parse_open_orders([{**entry, "children": bad}, leg], COIN)
 
 
 def test_while_an_entry_rests_only_a_position_stop_counts():
@@ -83,7 +133,7 @@ def test_while_an_entry_rests_only_a_position_stop_counts():
         oid=9, isTrigger=False, orderType="Limit", reduceOnly=False, side="B", sz="2", cloid="0x" + "1" * 32
     )
     assert not book(2, entry, row()).covered  # a child of the resting parent, sized to it: not cover
-    assert book(2, entry, row(isPositionTpsl=True)).covered
+    assert book(2, entry, row(**WHOLE)).covered
 
 
 @pytest.mark.parametrize("bad", ["nope", [{"coin": COIN}], [row(sz="x")], [row(side="Q")]])
@@ -119,7 +169,7 @@ def test_status_flat_is_0_and_a_bare_position_is_unprotected():
     assert v1.status(FakeV1(Scenario("flat")), COIN).code == v1.OK
     r = v1.status(FakeV1(Scenario("bare", prior=D(2))), COIN)
     assert r.code == v1.UNPROTECTED and "UNPROTECTED" in text(r)
-    assert v1.status(FakeV1(Scenario("covered", prior=D(2), prior_stop=D(2))), COIN).code == v1.OK
+    assert v1.status(FakeV1(Scenario("covered", prior=D(2), prior_stop=D(0))), COIN).code == v1.OK
 
 
 def test_status_sends_nothing():
@@ -241,13 +291,13 @@ def test_a_resting_entry_without_watch_is_refused_with_the_venues_rule():
 
 
 def test_an_opposite_side_position_is_refused():
-    fake = FakeV1(Scenario("short", prior=D(-2), prior_stop=D(2)))
+    fake = FakeV1(Scenario("short", prior=D(-2), prior_stop=D(0)))
     r = order(fake)
     assert r.code == v1.REFUSED and fake.sent == []
 
 
 def test_a_same_side_position_ends_under_one_stop_for_all_of_it():
-    fake = FakeV1(Scenario("long", prior=D(2), prior_stop=D(2)))
+    fake = FakeV1(Scenario("long", prior=D(2), prior_stop=D(0)))
     r = order(fake)
     assert fake.pos == D(4) and fake.covered() and r.code == v1.OK and fake.added == D(2)
 

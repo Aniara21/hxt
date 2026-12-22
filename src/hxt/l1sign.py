@@ -43,6 +43,7 @@ MAX_ORDERS = 40  # one action stays at the venue's minimum weight (1 + floor(n /
 MAX_LEVERAGE = 50
 TIFS = ("Alo", "Gtc", "Ioc")
 GROUPINGS = ("na", "normalTpsl", "positionTpsl")
+WHOLE = "0"  # the size of a TP/SL of the whole position
 
 ORDER_KEYS = ("a", "b", "p", "s", "r", "t")
 TRIGGER_KEYS = ("isMarket", "triggerPx", "tpsl")
@@ -110,12 +111,13 @@ def trigger_order(
     tpsl: str,
     cloid: str | None = None,
 ) -> dict[str, Any]:
-    """A take-profit or stop-loss. Always reduce-only; `px` is the limit the triggered order may fill at."""
+    """A take-profit or stop-loss. Always reduce-only; `px` is the limit the triggered order may fill at. A size of
+    zero means the whole position, whatever it is when the trigger fires; only a `positionTpsl` action may hold it."""
     if tpsl not in ("tp", "sl"):
         raise SignRefused(f"tpsl {tpsl!r} is not 'tp' or 'sl'")
     if not isinstance(is_market, bool):
         raise SignRefused(f"is_market must be a bool, got {is_market!r}")
-    order = _order_head(asset, is_buy, px, sz, True)
+    order = _order_head(asset, is_buy, px, sz, True, whole=isinstance(sz, Decimal) and sz == 0)
     order["t"] = {
         "trigger": {"isMarket": is_market, "triggerPx": _positive(trigger_px, "triggerPx"), "tpsl": tpsl}
     }
@@ -175,14 +177,16 @@ def _positive(x: Any, what: str) -> str:
     return decimal_to_wire(x)
 
 
-def _order_head(asset: Any, is_buy: Any, px: Any, sz: Any, reduce_only: Any) -> dict[str, Any]:
+def _order_head(
+    asset: Any, is_buy: Any, px: Any, sz: Any, reduce_only: Any, whole: bool = False
+) -> dict[str, Any]:
     if not isinstance(is_buy, bool) or not isinstance(reduce_only, bool):
         raise SignRefused("is_buy and reduce_only must be bools")
     return {
         "a": check_hip3_asset(asset),
         "b": is_buy,
         "p": _positive(px, "px"),
-        "s": _positive(sz, "sz"),
+        "s": WHOLE if whole else _positive(sz, "sz"),
         "r": reduce_only,
     }
 
@@ -202,7 +206,8 @@ def _check_order(o: Any) -> None:
     check_hip3_asset(o["a"])
     if not isinstance(o["b"], bool) or not isinstance(o["r"], bool):
         raise SignRefused(f"order {o!r}: b and r must be booleans")
-    if not (is_positive_wire(o["p"]) and is_positive_wire(o["s"])):
+    whole = o["s"] == WHOLE and isinstance(o["t"], Mapping) and "trigger" in o["t"]
+    if not (is_positive_wire(o["p"]) and (whole or is_positive_wire(o["s"]))):
         raise SignRefused(f"order {o!r}: p and s must be positive wire decimals")
     t = o["t"]
     if not isinstance(t, Mapping) or len(t) != 1:
@@ -238,6 +243,8 @@ def _is_trigger(o: Mapping[str, Any]) -> bool:
 def _check_grouping(orders: Sequence[Mapping[str, Any]], grouping: Any) -> None:
     if grouping not in GROUPINGS:
         raise SignRefused(f"grouping {grouping!r} is not one of {GROUPINGS}")
+    if grouping != "positionTpsl" and any(o["s"] == WHOLE for o in orders):
+        raise SignRefused(f"{grouping}: a size of zero, the whole position, belongs to a positionTpsl only")
     if grouping == "na":
         return
     if grouping == "normalTpsl":

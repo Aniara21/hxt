@@ -137,9 +137,9 @@ CASES: list[tuple[Scenario, Callable, Setup, int]] = [
     (Scenario("ioc_none", ioc_fill=D(0)), _order(), None, 0),
     (Scenario("ioc_rests", ioc_fill=D("0.5"), ioc_rests=True), _order(), None, 0),
     (Scenario("leg_refused"), _order(sl=od.Trigger(D("350.5"), D("350.5"))), None, 0),
-    (Scenario("same_side", prior=D(2), prior_stop=D(2)), _order(), None, 0),
+    (Scenario("same_side", prior=D(2), prior_stop=D(0)), _order(), None, 0),
     (Scenario("same_side_bare", prior=D(2)), _order(), None, 0),
-    (Scenario("opposite", prior=D(-2), prior_stop=D(2)), _order(), None, 0),
+    (Scenario("opposite", prior=D(-2), prior_stop=D(0)), _order(), None, 0),
     (Scenario("triggered_prior", prior=D(2), prior_triggered_stop=True), _order(), None, 0),
     (Scenario("small_stop", prior=D(2), prior_stop=D(1)), _order(), None, 0),
     (Scenario("watch_fills", rest_fill_at={1: D("0.5"), 3: D("0.5")}), _order(tif="Alo", limit_px=D(349), watch=WATCH), None, 5),
@@ -214,7 +214,12 @@ def run_one(sc, run, setup, every_s, faults) -> list[str]:
         # Ctrl-C before a nonce, or between the nonce and the POST: never posted, so not tried
         tried = [a for a in fake.attempts if not any(a is u for u in (*fake.unsent, *fake.unposted))]
         on_mark = any(x.startswith("the stop is not sent: ") and x.endswith("(the mark)") for x in r.lines)
-        stops = [D(o["s"]) for a in tried if a.get("grouping") == "positionTpsl" for o in a["orders"]]
+        stops = [
+            D(o["s"]) or D("Infinity")
+            for a in tried
+            if a.get("grouping") == "positionTpsl"
+            for o in a["orders"]
+        ]
         bare = (
             not fake.covered() or "UNPROTECTED: " in text
         )  # the fake's cover, or v1's own verdict from its read
@@ -225,7 +230,8 @@ def run_one(sc, run, setup, every_s, faults) -> list[str]:
         sized = [
             a
             for a in tried
-            if a.get("grouping") == "positionTpsl" and D(a["orders"][-1]["s"]) >= abs(fake.pos)
+            if a.get("grouping") == "positionTpsl"
+            and (D(a["orders"][-1]["s"]) or D("Infinity")) >= abs(fake.pos)
         ]
         reached = any(any(a is x for x in fake.applied) for a in sized)
         refused = any(f in ("refused", "key_refused", *DEFINITE_LATE) for f in faults.values())

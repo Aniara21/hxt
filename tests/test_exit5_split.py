@@ -40,7 +40,7 @@ def test_the_new_code_is_a_distinct_value():
 
 def test_end_keeps_the_new_code_when_covered_and_falls_to_5_when_bare():
     """end(code_if_covered=COVERED_WOUND_DOWN): 7 when the final read is covered, 5 when it is bare."""
-    covered = FakeV1(Scenario("covered", prior=D(2), prior_stop=D(2)))
+    covered = FakeV1(Scenario("covered", prior=D(2), prior_stop=D(0)))
     run = v1._Run(covered, COIN)
     run.book()
     assert run.end(v1.COVERED_WOUND_DOWN).code == v1.COVERED_WOUND_DOWN

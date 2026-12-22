@@ -250,19 +250,20 @@ def test_7_every_owed_read_is_taken():
 # --- the eighth outside read -------------------------------------------------------------------------------------
 
 
-def test_8_a_second_fill_during_an_outage_ends_loud():
-    """Inside the list: a watch fills 0.5 and protects it, fills to 1.5, then every read fails. The end cannot size a
-    stop for 1.5 and must say so, not end 6 quietly because a stop of an older size was tried."""
+def test_8_an_outage_over_the_first_fill_ends_loud_and_one_after_its_stop_leaves_nothing_bare():
+    """Inside the list: a watch fills 0.5 and then more, and every read fails from some call on. Before the first stop
+    is out, nothing can size or send one and the end must say so, not end 6 quietly. After it, the stop is of the
+    whole position: it covers the second fill, which no read ever saw."""
     sc = Scenario("watch_two_fills", rest_fill_at={1: HALF, 2: Decimal("0.25")})
-    first, second = (call_of(sc, WATCH, {}, is_protect, k) for k in (0, 1))
+    first = call_of(sc, WATCH, {}, is_protect)
     bare = 0
-    # every outage start between the two fills' protects; the confirm read moves the call numbers, so none is pinned
-    for start in range(first + 1, second + 1):
-        fake = FakeV1(sc, {k: "error" for k in range(start, start + 20)})
+    for start in range(first - 3, first + 12):
+        fake = FakeV1(sc, {k: "error" for k in range(start, start + 20) if k != first})
         r = order(fake, **WATCH)
         assert fake.covered() or v1.ALERT_UNSIZED in text(r), (start, text(r))
+        assert start <= first or fake.covered(), (start, text(r))
         bare += not fake.covered()
-    assert bare, "no outage start left the second fill bare: the test no longer reaches its case"
+    assert bare, "no outage start left a fill bare: the test no longer reaches its case"
 
 
 @pytest.mark.parametrize("pick", [is_protect, is_cancel], ids=["stop", "cancel"])
@@ -417,7 +418,7 @@ def test_12_a_new_size_after_the_bound_still_gets_its_first_stop_or_an_alert():
     real, stops = fake.send, [0]
 
     def send(action, expires_in_ms):
-        if is_protect(action) and Decimal(action["orders"][-1]["s"]) == 1:
+        if is_protect(action) and abs(fake.pos) == 1:
             stops[0] += 1
             fake.faults[fake.n + 1] = "lost_dropped"
             if (
@@ -433,7 +434,7 @@ def test_12_a_new_size_after_the_bound_still_gets_its_first_stop_or_an_alert():
     held = abs(fake.pos)
     # the first stop of the new size is sent, whatever the old size's resends spent (thirteenth read: the ALERT alone
     # does not pass this), and it covers
-    assert any(is_protect(a) and Decimal(a["orders"][-1]["s"]) >= held for a in fake.sent), text(r)
+    assert held == 2 and fake.covered(), text(r)
     assert v1.ALERT_RESENT not in text(r), text(r)
 
 
@@ -445,7 +446,7 @@ def test_12_a_fill_the_listing_hides_gets_a_stop_of_its_size_at_the_end():
     at = call_of(sc, {}, {}, is_protect) + 1
     fake = FakeV1(sc, {at: "fill"})
     r = order(fake)
-    assert any(is_protect(a) and Decimal(a["orders"][-1]["s"]) == abs(fake.pos) for a in fake.sent), text(r)
+    assert any(is_protect(a) for a in fake.sent) and fake.covered(), text(r)
     assert r.code == v1.OK, text(r)
 
 
@@ -612,16 +613,14 @@ def test_20_a_stop_lost_inside_the_watch_winds_down_before_the_next_poll():
     assert r.code == v1.COVERED_WOUND_DOWN and fake.covered(), text(r)  # wound down with a stop resting
 
 
-def test_21_a_listed_stop_too_small_for_a_new_fill_is_not_waited_out():
-    """Inside the list (the nineteenth read): the first protect is answered resting and listed, but the entry filled
-    more while it was sent, so the read after it shows the position bigger than the stop. The stop is listed: nothing
-    about it can still land, and waiting out its expiry lets the resting entry fill further before the wind-down."""
+def test_21_a_fill_made_while_the_stop_was_sent_is_covered_and_the_watch_goes_on():
+    """Inside the list (the nineteenth read): the entry fills more while the first protect is sent. A stop with a size
+    was too small for it, so the watch wound down; one of the whole position covers it, and nothing is sent again."""
     sc = Scenario("watch_prior_bare", prior=Decimal(2), rest_fill_at={1: HALF, 2: HALF})
     fake = FakeV1(sc, {call_of(sc, ALO, {}, is_protect) + 1: "fill_part"})
     r = order(fake, **ALO)
-    assert fake.sleeps == 0, text(r)
-    assert any(is_cancel(a) for a in fake.sent) and not fake._entries() and fake.covered(), text(r)
-    assert r.code == v1.COVERED_WOUND_DOWN, text(r)  # a stop rests on the whole position at the end
+    assert fake.pos == 4 and fake.covered() and not fake._entries(), text(r)
+    assert len([a for a in fake.sent if is_protect(a)]) == 1 and r.code == v1.OK, text(r)
 
 
 @pytest.mark.parametrize("report", ["open", "unread"])

@@ -11,6 +11,7 @@ from hxt import l1sign
 from hxt import orders as od
 from hxt.markets import Market
 from hxt.orders import Bracket, Builder, PlanRefused, Trigger
+from hxt.wire import SignRefused
 
 BUILDER = Builder("0x8c967e73e7b15087c42a10d344cff4c96d877f1d", 30)
 
@@ -192,6 +193,24 @@ def test_position_bracket_is_sized_to_the_position():
         )  # fmt: skip
 
 
+def test_a_whole_position_bracket_is_sent_with_size_zero_and_only_there():
+    kw = dict(
+        entry_px=D(186), bracket=Bracket(tp=None, sl=Trigger(D(195), D(197))), builder=None, cloid=cloids()
+    )
+    action = od.position_bracket(market(), position=D("-1.5"), whole=True, **kw)
+    (leg,) = action["orders"]
+    assert leg["s"] == "0" and leg["r"] is True and leg["b"] is True and action["grouping"] == "positionTpsl"
+    for grouping in ("na", "normalTpsl"):  # a zero size means the whole position only in a position bracket
+        with pytest.raises(SignRefused):
+            l1sign.check_action({**action, "grouping": grouping})
+    entry = {**leg, "r": False, "t": {"limit": {"tif": "Ioc"}}}
+    with pytest.raises(SignRefused):
+        l1sign.check_action({"type": "order", "orders": [entry], "grouping": "na"})
+    for bad in ("0.0", "-0", "-1", ""):
+        with pytest.raises(SignRefused):
+            l1sign.check_action({**action, "orders": [{**leg, "s": bad}]})
+
+
 def test_flatten_is_reduce_only_ioc_inside_the_band():
     a = od.flatten(market(mark="186.30"), position=D(2), band_bps=D(50), builder=BUILDER, cloid=cloids())
     (o,) = a["orders"]
@@ -250,6 +269,11 @@ def test_plans_reproduce_the_sdk_generated_actions_byte_for_byte():
             m, position=D("2.5"), entry_px=D("186.25"),
             bracket=Bracket(tp=Trigger(D(195), D(195)), sl=Trigger(D(178), D(177))), builder=BUILDER,
             cloid=_seq(None, None),
+        ),
+        "no_builder_position_tpsl_whole": od.position_bracket(
+            m, position=D("2.5"), entry_px=D("186.25"),
+            bracket=Bracket(tp=Trigger(D(195), D(195)), sl=Trigger(D(178), D(177))), builder=None,
+            cloid=_seq(None, None), whole=True,
         ),
         "builder_order_gtc_cloid_na": od.single_shot(
             m, is_buy=True, size=D("2.5"), limit_px=D("186.25"), tif="Gtc", bracket=None, builder=BUILDER,

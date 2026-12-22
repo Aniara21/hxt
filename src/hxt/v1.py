@@ -16,8 +16,11 @@ What v1 trusts the venue for (the comments and tests name these):
 - T1: one `frontendOpenOrders` answer lists every open order on the coin;
 - T2: an order sent with a client id is listed with it;
 - T3: an order answered `resting` or `filled` shows in the next read after its expiry;
-- T4: only a position TP/SL is listed with `isPositionTpsl` true;
-- T5: a stop's `orderType` is "Stop Market" or "Stop Limit", and a position TP/SL lists its size;
+- T4: a TP/SL sent with size zero is of the whole position, whatever that becomes: it is listed with `isPositionTpsl`
+  true and `sz` and `origSz` zero. One sent with a size is listed with `isPositionTpsl` false. A zero-size leg of an
+  entry that still rests looks like the first, and is named in the entry's `children`; when the entry goes, its
+  legs go with it. hxt's own legs carry a size and never look like cover (mainnet, 2026-12-22);
+- T5: a stop's `orderType` is "Stop Market" or "Stop Limit";
 - T6: no action is applied after its `expiresAfter`;
 - T7: an answer whose `status` is not `ok` applied nothing;
 - T8: `orderStatus` names a resting order "open", and answers unknownOid only when no such order exists;
@@ -120,12 +123,23 @@ class OpenOrder:
     is_trigger: bool
     order_type: str
     is_position_tpsl: bool
+    orig_sz: Decimal | None = None  # None: not listed, or not a number
+    dormant: bool = (
+        False  # a leg waiting on an entry that still rests, or a trigger that has fired: protects nothing
+    )
+
+    @property
+    def whole_position(self) -> bool:
+        """A TP/SL of the entire position: the venue lists it at size zero and it follows the position's size. A zero
+        whose original size is not zero is an order with nothing left, not this."""
+        return self.is_position_tpsl and self.sz == 0 and self.orig_sz == 0
 
     def line(self) -> str:
         kind = "position TP/SL " if self.is_position_tpsl else ""
         ro = ", reduce-only" if self.reduce_only else ""
         return (
-            f"{kind}{self.order_type} {'buy' if self.is_buy else 'sell'} {self.sz}{ro}, oid {self.oid}, "
+            f"{kind}{self.order_type} {'buy' if self.is_buy else 'sell'} "
+            f"{'the whole position' if self.whole_position else self.sz}{ro}, oid {self.oid}, "
             f"{'client id ' + self.cloid if self.cloid else 'no client id'}"
         )
 
@@ -137,10 +151,24 @@ def _field(o: Mapping[str, Any], key: str, kind: type) -> Any:
     return v
 
 
+def _waiting_legs(answer: Any) -> set[int]:
+    """The oids listed as `children` of another order: the legs of an entry that has not filled."""
+    legs = set()
+    for o in answer if isinstance(answer, list) else ():
+        children = o.get("children") if isinstance(o, Mapping) else None
+        if children is None:
+            continue
+        if not isinstance(children, list) or not all(isinstance(c, Mapping) for c in children):
+            raise ex.TransportUnknown(f"frontendOpenOrders: children {children!r}")
+        legs |= {_field(c, "oid", int) for c in children}
+    return legs
+
+
 def parse_open_orders(answer: Any, coin: str) -> list[OpenOrder]:
     """`frontendOpenOrders` (with `dex`) → the open orders on `coin`. An unexpected shape is unknown, never cover."""
     if not isinstance(answer, list):
         raise ex.TransportUnknown(f"frontendOpenOrders: not a list: {str(answer)[:100]}")
+    legs = _waiting_legs(answer)
     out = []
     for o in answer:
         if not isinstance(o, Mapping) or not isinstance(o.get("coin"), str):
@@ -156,6 +184,12 @@ def parse_open_orders(answer: Any, coin: str) -> list[OpenOrder]:
             sz = Decimal("NaN")
         if not sz.is_finite() or sz < 0:
             raise ex.TransportUnknown(f"frontendOpenOrders: sz {o.get('sz')!r}")
+        try:
+            orig = Decimal(o["origSz"]) if isinstance(o.get("origSz"), str) else None
+        except InvalidOperation:
+            orig = None
+        if orig is not None and not orig.is_finite():
+            orig = None
         cloid = o.get("cloid")
         if cloid is not None and not isinstance(cloid, str):
             raise ex.TransportUnknown(f"frontendOpenOrders: cloid {cloid!r}")
@@ -164,6 +198,7 @@ def parse_open_orders(answer: Any, coin: str) -> list[OpenOrder]:
                 oid=_field(o, "oid", int), cloid=cloid, is_buy=side == "B", sz=sz,
                 reduce_only=_field(o, "reduceOnly", bool), is_trigger=_field(o, "isTrigger", bool),
                 order_type=_field(o, "orderType", str), is_position_tpsl=_field(o, "isPositionTpsl", bool),
+                orig_sz=orig, dormant=o["oid"] in legs or o.get("triggerCondition") == "Triggered",
             )
         )  # fmt: skip
     return out
@@ -177,19 +212,15 @@ class Book:
 
     @property
     def cover(self) -> OpenOrder | None:
-        """A position TP/SL stop-loss on the closing side, reduce-only, untriggered, at least the position. A plain
-        stop is never cover: the listing cannot tell a live one from an order's own leg, which stays untriggered while
-        its parent rests and may stay listed after the parent has gone."""
-        return self.cover_of(abs(self.position))
-
-    def cover_of(self, size: Decimal) -> OpenOrder | None:
-        """The listed stop of `cover`'s kind for at least `size` on the side that closes this position."""
+        """A stop-loss of the whole position on the closing side, reduce-only and live. A stop with a size is never
+        cover: it does not follow the position, and the listing cannot tell a live one from an order's own leg, which
+        stays untriggered while its parent rests and may stay listed after the parent has gone."""
         if self.position == 0:
             return None
         for o in self.orders:
             if (
                 o.is_trigger and o.order_type in STOP_TYPES and o.reduce_only and o.is_buy == (self.position < 0)
-                and o.sz >= size and o.is_position_tpsl
+                and o.whole_position and not o.dormant
             ):  # fmt: skip
                 return o
         return None
@@ -290,9 +321,6 @@ class _Run:
     stops_resent: int = 0  # stops sent again after a settled read showed an unconfirmed one absent
     cancels_resent: int = 0  # the same for the entry's cancel
     waiting_until: int = 0  # a stop answered waiting is definite once listed; until then, its expiry
-    waiting_size: Decimal = Decimal(
-        0
-    )  # the size of that stop: listed at that size, it has nothing left to land
 
     def out(self, line: str) -> None:
         self.lines.append(line)
@@ -368,9 +396,8 @@ class _Run:
         # a failed read leaves an accepted stop or cancel owed: to the next read, or to the unknown end's wait. Waiting
         # here would hold back the next step, which may be the stop for a fill
         b = read_book(self.v, self.coin)
-        # accepted, not listed yet: it can still land. Listed at its size, it cannot, even if a fill since makes the
-        # position bigger than it: waiting then only lets a resting entry fill further (the nineteenth read)
-        stop = not b.covered and self.waiting_until and b.cover_of(self.waiting_size) is None
+        # accepted, not listed yet: it can still land. Listed, it covers whatever has filled since
+        stop = not b.covered and self.waiting_until
         cancel = self.cancel_until and self.rests(b)  # accepted, the entry still listed: it can still land
         if stop or cancel:
             # only what this read can still be wrong about is waited out: a cancel whose entry is no longer listed
@@ -428,7 +455,7 @@ class _Run:
         try:  # a size off the market's grid (T12) cannot be built: the stop is not sent, and the end says so
             action = od.position_bracket(
                 market, position=b.position, entry_px=market.mark_px, bracket=od.Bracket(tp=tp, sl=sl),
-                builder=None, cloid=cloid,
+                builder=None, cloid=cloid, whole=True,
             )  # fmt: skip
         except od.PlanRefused as exc:
             self.alert = ALERT_NOT_SENT
@@ -467,7 +494,6 @@ class _Run:
         # stop's expiry and reads again
         if any(not isinstance(o, ex.Rejected) for o in outcomes):  # a leg refused beside it changes nothing
             self.waiting_until = self.v.last_expires_after()
-            self.waiting_size = abs(b.position)
         if _indefinite(outcomes, legs_from=0):
             self.lost("the answer to the stop is of a shape this tool does not know")
             self.unconfirmed_stop(b.position, market, sl, tp, cloid, tried)

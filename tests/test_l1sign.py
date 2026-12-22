@@ -156,18 +156,18 @@ def test_the_fixture_names_itself_for_what_it_is() -> None:
 ENTRY = dict(asset=110005, is_buy=True, px=D("186.25"), sz=D("2.5"))
 
 
-def _tp():
+def _tp(sz=D("2.5")):
     return s.trigger_order(
-        asset=110005, is_buy=False, px=D("195"), sz=D("2.5"), trigger_px=D("195"), is_market=True, tpsl="tp"
+        asset=110005, is_buy=False, px=D("195"), sz=sz, trigger_px=D("195"), is_market=True, tpsl="tp"
     )
 
 
-def _sl(is_market=False):
+def _sl(is_market=False, sz=D("2.5")):
     return s.trigger_order(
         asset=110005,
         is_buy=False,
         px=D("177"),
-        sz=D("2.5"),
+        sz=sz,
         trigger_px=D("178"),
         is_market=is_market,
         tpsl="sl",
@@ -189,6 +189,8 @@ def _built(name):
     if name == "no_builder_normal_tpsl":
         o = s.limit_order(**ENTRY, reduce_only=False, tif="Alo")
         return s.order_action([o, _tp(), _sl()], grouping="normalTpsl")
+    if name == "no_builder_position_tpsl_whole":  # size zero: of the whole position
+        return s.order_action([_tp(sz=D(0)), _sl(is_market=True, sz=D(0))], grouping="positionTpsl")
     raise KeyError(name)
 
 
@@ -203,6 +205,7 @@ def test_every_l1_vector_is_covered() -> None:
             "builder_normal_tpsl",
             "builder_position_tpsl",
             "no_builder_normal_tpsl",
+            "no_builder_position_tpsl_whole",
         ]
     )
 

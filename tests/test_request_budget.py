@@ -130,9 +130,10 @@ class World:
                 self.size[o["c"]] = o["s"]
                 trig = o["t"].get("trigger")
                 self.rows[o["c"]] = {
-                    "side": "B" if o["b"] else "A", "sz": o["s"], "reduceOnly": o["r"], "isTrigger": bool(trig),
+                    "side": "B" if o["b"] else "A", "sz": o["s"], "origSz": o["s"], "reduceOnly": o["r"],
+                    "isTrigger": bool(trig),
                     "orderType": ("Stop" if trig["tpsl"] == "sl" else "Take Profit") + " Market" if trig else "Limit",
-                    "isPositionTpsl": action["grouping"] == "positionTpsl",
+                    "isPositionTpsl": bool(trig) and float(o["s"]) == 0,
                 }  # fmt: skip
                 if not o["r"]:
                     self.entries.append(o["c"])

@@ -84,6 +84,12 @@ class FOrder:
     filled: Decimal = ZERO
 
     @property
+    def whole(self) -> bool:
+        """A TP/SL sent with size zero: of the whole position, whatever that becomes. The only kind the venue lists
+        with `isPositionTpsl` true; one sent with a size is fixed and listed as a plain stop (mainnet, 2026-12-22)."""
+        return self.kind != "limit" and self.orig_sz == 0
+
+    @property
     def live(self) -> bool:
         return self.status in ("open", "waiting", "triggered")
 
@@ -93,7 +99,7 @@ class Scenario:
     name: str
     mark: Decimal = MARK
     prior: Decimal = ZERO  # a position held before the command, signed
-    prior_stop: Decimal | None = None  # a live position stop of this size on the prior position
+    prior_stop: Decimal | None = None  # a live stop of this size on the prior position; zero: of the whole
     prior_triggered_stop: bool = False  # a stop-limit on the prior position that has triggered and rests
     ioc_fill: Decimal = ONE  # the fraction an IOC entry fills at once
     rest_fill_at: dict[int, Decimal] = field(
@@ -171,7 +177,7 @@ class FakeV1:
             return True
         return any(
             o.status == "open" and o.kind == "sl" and o.reduce_only and o.is_buy == (self.pos < 0)
-            and o.sz >= abs(self.pos)
+            and (o.sz >= abs(self.pos) or o.whole)
             for o in self.orders.values()
         )  # fmt: skip
 
@@ -278,11 +284,14 @@ class FakeV1:
                 else ("Stop" if o.kind == "sl" else "Take Profit") + (" Market" if o.is_market else " Limit")
             )  # fmt: skip
             row = {
-                "coin": coin, "isPositionTpsl": o.position_tpsl, "isTrigger": trig, "limitPx": str(o.px),
+                "coin": coin, "isPositionTpsl": o.whole, "isTrigger": trig, "limitPx": str(o.px),
                 "oid": o.oid, "orderType": otype, "origSz": str(o.orig_sz), "reduceOnly": o.reduce_only,
                 "side": "B" if o.is_buy else "A", "sz": str(o.sz), "timestamp": self.now,
                 "triggerCondition": "N/A", "triggerPx": str(o.trigger_px or 0),
             }  # fmt: skip
+            row["children"] = [
+                {"oid": c.oid} for c in self.orders.values() if c.parent == o.oid and c.status == "waiting"
+            ]
             if o.cloid is not None and not (self.sc.listing_no_cloid and not o.reduce_only):
                 row["cloid"] = (
                     "0x" + "f" * 32 if self.sc.listing_wrong_cloid and not o.reduce_only else o.cloid

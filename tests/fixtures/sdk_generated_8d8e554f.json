@@ -285,6 +285,59 @@
    }
   },
   {
+   "name": "no_builder_position_tpsl_whole",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": false,
+      "p": "195",
+      "s": "0",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "195",
+        "tpsl": "tp"
+       }
+      }
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "177",
+      "s": "0",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "178",
+        "tpsl": "sl"
+       }
+      }
+     }
+    ],
+    "grouping": "positionTpsl"
+   },
+   "nonce": 1765700000000,
+   "expires_after": null,
+   "action_hash": "0x1f67dbbd33e4c3e67d8deb1054ef33139fe06caa91c39ff2caa24f729205f69d",
+   "signatures": {
+    "mainnet": {
+     "r": "0xb59186a6ef38668582812b9838e66052cb26cc1919776ff3d0840146edfd1b14",
+     "s": "0x45e9d68c2663ad075236244a45fa247682b2fbdba17cbde3687cf381373c19cc",
+     "v": 27
+    },
+    "testnet": {
+     "r": "0xed9139c81e9d34c2f7c21d6f720ee7d044cb51c5651162226ba62f2049860c96",
+     "s": "0x58ae0d7f2b371bf1366fc66136b9f63a06595f04e172c2384d7363022629d166",
+     "v": 27
+    }
+   }
+  },
+  {
    "name": "approve_builder_fee_3bp",
    "kind": "user_signed",
    "primary_type": "HyperliquidTransaction:ApproveBuilderFee",

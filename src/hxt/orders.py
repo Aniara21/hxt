@@ -6,9 +6,9 @@ matters (its TP/SL page):
 - `normalTpsl` ties a TP and an SL to a parent order. The children are placed only if the parent fills **fully**;
   if a partly filled parent is cancelled, the children are cancelled too. So it suits a single-shot entry that is
   never repriced: one action carries the entry, its bracket and the builder field.
-- `positionTpsl` ties them to the position. A pegged entry, which reprices by cancel and replace, places its
-  bracket this way after the first fill and resizes it after each (`peg.py`); a fixed size does not follow the
-  position, so the size is always the position's.
+- `positionTpsl` ties them to the position. Sent with size zero (`whole`) it follows the position and closes all of it;
+  sent with a size it is fixed, and the venue lists it as a plain stop. `v1.py` sends the first; `peg.py` sends the
+  second after the first fill and resizes it after each.
 
 Triggers fire on the venue's mark price. A triggered order fills at its limit `p` or better; for a market trigger
 `p` is the worst price the user accepts.
@@ -189,8 +189,10 @@ def position_bracket(
     bracket: Bracket,
     builder: Builder | None,
     cloid: Callable[[], str],
+    whole: bool = False,
 ) -> dict[str, Any]:
-    """A `positionTpsl` bracket sized to the whole position (`position` signed: positive long)."""
+    """A `positionTpsl` bracket sized to the whole position (`position` signed: positive long). `whole` sends size
+    zero instead: the venue then closes whatever is held when it fires, and lists it as a position TP/SL."""
     if not isinstance(position, Decimal) or position == 0:
         raise PlanRefused("a position bracket needs a non-zero position")
     long = position > 0
@@ -198,7 +200,9 @@ def position_bracket(
     sz = round_sz(position, market.sz_decimals)
     if sz != abs(position):
         raise PlanRefused(f"position {position} is not a multiple of the lot ({market.sz_decimals} decimals)")
-    children = _children(market, bracket, close_is_buy=not long, size=sz, cloid=cloid)
+    children = _children(
+        market, bracket, close_is_buy=not long, size=Decimal(0) if whole else sz, cloid=cloid
+    )
     return l1sign.order_action(
         children, grouping="positionTpsl", builder=None if builder is None else builder.field()
     )
