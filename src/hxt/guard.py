@@ -77,10 +77,12 @@ class Intent:
     @property
     def reduces(self) -> bool:
         """True when the order can only bring the position toward zero: opposite side, no larger than it."""
-        if self.position == 0:
-            return False
-        opposite = (self.position > 0 and not self.is_buy) or (self.position < 0 and self.is_buy)
-        return opposite and self.size <= abs(self.position)
+        return self.opposite and self.size <= abs(self.position)
+
+    @property
+    def opposite(self) -> bool:
+        """On the side that closes the position held now, whatever the size."""
+        return (self.position > 0 and not self.is_buy) or (self.position < 0 and self.is_buy)
 
 
 def gap_bps(px: Decimal, oracle: Decimal) -> Decimal:
@@ -103,9 +105,15 @@ def declare_hint(coin: str) -> str:
     )
 
 
-def check(limits: GuardLimits, intent: Intent, market: Market, phase: Phase) -> Decision:
+def check(
+    limits: GuardLimits, intent: Intent, market: Market, phase: Phase, *, closing: bool = False
+) -> Decision:
     """Allow the order (returning what was measured) or raise `GuardRefused`. An allowed order that reduces is
-    sent reduce-only, so the venue refuses it too if the position has changed meanwhile."""
+    sent reduce-only, so the venue refuses it too if the position has changed meanwhile.
+
+    `closing` is `hxt close` alone: a refusal there keeps the user in a position they asked to leave. Its limit is
+    measured from the oracle or, when the book's mid confirms it, from the mark if that is nearer (off hours a market
+    leaves its oracle; a mark alone could be wrong), and it may be larger than a position that shrank since it was sized: it is reduce-only, so it cannot flip. It never opens."""
     if intent.coin != market.coin:
         raise GuardRefused(f"intent for {intent.coin} checked against {market.coin}")
     if market.delisted:
@@ -114,7 +122,21 @@ def check(limits: GuardLimits, intent: Intent, market: Market, phase: Phase) -> 
         raise GuardRefused(f"not a session phase: {phase!r}")
     mark_gap = gap_bps(market.mark_px, market.oracle_px)
     limit_gap = gap_bps(intent.limit_px, market.oracle_px)
-    if intent.reduces:
+    if closing:
+        if not intent.opposite:
+            raise GuardRefused(
+                f"{market.coin}: position {intent.position} has nothing for this order to close"
+            )
+        mid = market.mid_px
+        if mid is not None and gap_bps(market.mark_px, mid) <= limits.max_exit_band_bps:
+            limit_gap = min(limit_gap, gap_bps(intent.limit_px, market.mark_px))
+        if limit_gap > limits.max_exit_band_bps:
+            raise GuardRefused(
+                f"{market.coin}: exit limit {intent.limit_px} is more than {limits.max_exit_band_bps} bp from the "
+                f"oracle {market.oracle_px}, and the book's mid ({mid}) does not confirm the mark {market.mark_px}: "
+                f"run it again, or close on the venue's own page"
+            )
+    if intent.reduces or closing:
         if limit_gap > limits.max_exit_band_bps:
             raise GuardRefused(
                 f"{market.coin}: exit limit {intent.limit_px} is {limit_gap:.1f} bp from the oracle "

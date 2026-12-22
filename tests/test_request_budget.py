@@ -137,7 +137,13 @@ class World:
                 }  # fmt: skip
                 if not o["r"]:
                     self.entries.append(o["c"])
-                if o["t"].get("limit", {}).get("tif") == "Ioc":  # a marketable entry fills at once, in full
+                if o["t"].get("limit", {}).get("tif") == "Ioc" and o["r"]:  # a close fills at once, in full
+                    self.orders[o["c"]] = "filled"
+                    closing_side = o["b"] == (self.pos < 0)
+                    q = min(D(o["s"]), abs(self.pos)) if closing_side else D(0)
+                    self.pos += q if o["b"] else -q
+                    statuses.append({"filled": {"totalSz": str(q), "avgPx": o["p"], "oid": i + 1}})
+                elif o["t"].get("limit", {}).get("tif") == "Ioc":  # a marketable entry fills at once, in full
                     self.fill(D(o["s"]) if o["b"] else -D(o["s"]))
                     statuses.append({"filled": {"totalSz": o["s"], "avgPx": o["p"], "oid": i + 1}})
                 else:

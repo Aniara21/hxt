@@ -6,6 +6,7 @@ What passes a set switch: cancels, and a **position bracket**: an order action g
 order is a reduce-only take-profit or stop-loss trigger. Such an action can only close a position that already
 exists, so refusing it would leave a fill without its stop exactly when the user has asked for less risk. What does
 not pass: any entry, any IOC, and the configured flatten (a market-crossing order the user did not send by hand).
+`hxt close` is sent by hand: its switch is built with `closing`, which also passes reduce-only orders.
 
 What a set switch leaves behind: positions stay open, under whatever brackets they have or receive; the venue keeps
 running the resting TP/SL triggers; an entry still resting at the venue stays there until it is cancelled (the
@@ -49,6 +50,16 @@ def is_position_bracket(action: Any) -> bool:
     )
 
 
+def only_reduces(action: Any) -> bool:
+    """An order action whose every order is reduce-only: it can shrink a position, never open one."""
+    orders = action.get("orders") if isinstance(action, Mapping) and action.get("type") == "order" else None
+    return (
+        isinstance(orders, list)
+        and bool(orders)
+        and all(isinstance(o, Mapping) and o.get("r") is True for o in orders)
+    )
+
+
 class KillSwitchSet(RuntimeError):
     """The kill-switch file exists; the action was not sent."""
 
@@ -56,6 +67,7 @@ class KillSwitchSet(RuntimeError):
 @dataclass(frozen=True)
 class KillSwitch:
     path: Path
+    closing: bool = False  # `hxt close` only: the user asked for less risk, so what only reduces passes
 
     def is_set(self) -> bool:
         try:
@@ -69,6 +81,8 @@ class KillSwitch:
     def check(self, action: Mapping[str, Any]) -> None:
         kind = action.get("type") if isinstance(action, Mapping) else None
         if kind in ALLOWED_WHEN_SET or is_position_bracket(action):
+            return
+        if self.closing and only_reduces(action):
             return
         if self.is_set():
             raise KillSwitchSet(

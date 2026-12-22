@@ -10,7 +10,8 @@ Exit codes: 0 every position covered and nothing can still land; 2 refused; 5 UN
 stop over all of it); 6 UNKNOWN; 7 COVERED_WOUND_DOWN (`--watch` only: a protect step did not end covered, so the
 watch could not run, and the command wound down with a stop still resting on the whole position; the rest of the
 order was cancelled, so the end differs from the request and wants a look, though the position is protected). The
-final read decides 5 vs 7: the same wind-down ends 5 if it leaves the position bare, 7 if a stop rests.
+final read decides 5 vs 7: the same wind-down ends 5 if it leaves the position bare, 7 if a stop rests. `close` ends 0
+only flat: what it could not close ends 7 under a stop and 5 without one, or 2 when the venue took none of it.
 
 What v1 trusts the venue for (the comments and tests name these):
 - T1: one `frontendOpenOrders` answer lists every open order on the coin;
@@ -32,6 +33,7 @@ What v1 trusts the venue for (the comments and tests name these):
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -1012,3 +1014,88 @@ def cancel(
         return run.end(OK)
 
     return _command(body, v, coin)
+
+
+Preview = Callable[[dict[str, Any], mk.Market, Decimal], object]
+
+
+def close(
+    v: Venue, coin: str, *, band_bps: Decimal, builder: od.Builder | None, cloid, dry: Preview | None = None
+) -> Result:
+    """One reduce-only IOC for the whole position, then a read that decides. Nothing is sent twice: what is left is
+    said, and running it again is the user's call. The stops are not touched: the venue drops them with the position,
+    and until then they still cover what is left. `dry` is the check a live run's sender would make: given, it is run
+    and nothing is sent."""
+
+    def body(run: _Run) -> Result:
+        market = v.market(coin)
+        run.check_clock()
+        b = run.book()
+        if not b.position:
+            return _closed(run, b)
+        action = od.flatten(market, position=b.position, band_bps=band_bps, builder=builder, cloid=cloid)
+        (o,) = action["orders"]
+        at = f"{abs(b.position)} at {o['p']} or better (mark {market.mark_px}, oracle {market.oracle_px})"
+        if dry is not None:
+            dry(action, market, b.position)
+            run.out(f"dry run: would close {at}; nothing sent")
+            run.out("action: " + json.dumps(action))
+            return Result(OK, run.lines)
+        run.out(f"closing {at}")
+        code = COVERED_WOUND_DOWN
+        left: Decimal | None = None  # what a definite answer says is still held
+        try:
+            answer = run.send(action)
+        except REFUSALS as exc:
+            # before any POST: the read below still decides, since a stop may have closed it first
+            run.out(f"REFUSED, nothing sent: {exc}")
+            answer, code = None, REFUSED
+        if answer is not None and answer is not _LOST:
+            try:
+                (outcome,) = ex.parse_order_answer(answer, 1)
+            except ex.VenueRefused as exc:
+                run.out(f"REFUSED by the venue: {exc}")
+                code = REFUSED
+            except ex.TransportUnknown as exc:
+                run.lost(f"the answer is not one this tool reads ({exc})")
+            else:
+                run.out(f"  {o['c']}: {outcome}")
+                if isinstance(outcome, ex.Rejected):
+                    code = REFUSED
+                elif isinstance(outcome, ex.Filled):
+                    left = b.position - outcome.total_sz.copy_sign(b.position)
+                else:  # an IOC is filled or refused: any other answer is not definite
+                    run.lost("the answer to an order that cannot rest is neither filled nor refused")
+        after = run.book()
+        if left is not None and after.position != left:
+            run.lost(f"the close was answered filled with {left} left and the book shows {after.position}")
+            after = run.book()
+        if not after.position:
+            return _closed(run, after)
+        if left is not None and after.position != left:
+            # T3 false, or something else trades this account
+            run.lines += after.lines()
+            run.out(
+                f"UNKNOWN: the close was answered filled with {left} left, and the book still disagrees; run hxt status"
+            )
+            return Result(UNKNOWN, run.lines)
+        if after.position * b.position < 0:
+            run.out(
+                f"NOT CLOSED: the position was {b.position} and is now {after.position}: something else traded it"
+            )
+        else:
+            run.out(f"NOT CLOSED: {abs(after.position)} of {abs(b.position)} is still held")
+        run.lines += after.lines()
+        return Result(code if after.covered else UNPROTECTED, run.lines)
+
+    return _command(body, v, coin)
+
+
+def _closed(run: _Run, b: Book) -> Result:
+    run.lines += b.lines()
+    for o in b.orders:
+        if not o.reduce_only:
+            run.out(
+                f"  oid {o.oid} still rests and can open a position again: cancel it if you do not want that"
+            )
+    return Result(OK, run.lines)

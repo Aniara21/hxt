@@ -183,6 +183,8 @@ class FakeV1:
 
     def _fill(self, o: FOrder, frac: Decimal) -> None:
         q = min(o.sz, (o.orig_sz * frac).quantize(D("0.001")))
+        if o.reduce_only:
+            q = min(q, abs(self.pos)) if o.is_buy == (self.pos < 0) else ZERO
         if q <= 0:
             return
         o.sz -= q
@@ -192,6 +194,10 @@ class FakeV1:
             self.added += q
         self.pos += signed
         self.entry_px = self.entry_px or o.px
+        if o.reduce_only and self.pos == 0:  # closed: the venue cancels its stops (testnet, 2026-12-22)
+            for c in self.orders.values():
+                if c.reduce_only and c.live and c is not o:
+                    c.status = "canceled"
         if o.sz == 0:
             o.status = "filled"
             for c in self.orders.values():  # the parent filled in full: its children go live

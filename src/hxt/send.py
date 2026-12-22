@@ -56,7 +56,13 @@ def max_builder_fee_request(user: str, builder: str) -> dict[str, Any]:
 
 
 def guard_action(
-    action: Mapping[str, Any], *, limits: GuardLimits, market: Market, phase: Phase, position: Decimal
+    action: Mapping[str, Any],
+    *,
+    limits: GuardLimits,
+    market: Market,
+    phase: Phase,
+    position: Decimal,
+    closing: bool = False,
 ) -> list[Decision]:
     """The guard on every limit order of an order action; trigger children are exempt (they only reduce)."""
     if action.get("type") != "order":
@@ -70,7 +76,7 @@ def guard_action(
         intent = Intent(
             coin=market.coin, is_buy=o["b"], size=Decimal(o["s"]), limit_px=Decimal(o["p"]), position=position
         )
-        d = check(limits, intent, market, phase)
+        d = check(limits, intent, market, phase, closing=closing)
         if d.reduce_only != o["r"]:
             raise GuardRefused(
                 f"{market.coin}: the order {'reduces' if d.reduce_only else 'adds exposure'} but is "
@@ -104,6 +110,7 @@ class Sender:
     reads: Reads
     transport: httpx.BaseTransport | None = None
     timeout_s: float = 10.0
+    closing: bool = False  # `hxt close` only: see `guard.check`
 
     def __post_init__(self) -> None:
         self.url = MAINNET_EXCHANGE if self.mainnet else TESTNET_EXCHANGE
@@ -144,7 +151,9 @@ class Sender:
             raise GuardRefused(
                 f"the guard could not read the market, the session or the position: {exc}"
             ) from exc
-        return guard_action(action, limits=self.limits, market=market, phase=phase, position=position)
+        return guard_action(
+            action, limits=self.limits, market=market, phase=phase, position=position, closing=self.closing
+        )
 
     def send(self, action: dict[str, Any], *, expires_in_ms: int | None = None) -> Any:
         """Post one action. Before the POST, and in this order: the schema, the kill switch, and for an order

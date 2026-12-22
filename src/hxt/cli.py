@@ -162,12 +162,13 @@ class Session:
         `deps.clock`, so one command never reads two clocks."""
         return int((self._start.timestamp() + self.deps.clock() - self._at) * 1000)
 
-    def sender(self) -> Sender:
+    def sender(self, *, closing: bool = False) -> Sender:
         key = load_agent_key(self.cfg.key_file, account_address=self.cfg.account)
         return Sender(
-            key=key, nonces=NonceSource(self.cfg.nonce_file, clock_ms=self.now_ms), kill=KillSwitch(self.cfg.stop_file),
+            key=key, nonces=NonceSource(self.cfg.nonce_file, clock_ms=self.now_ms),
+            kill=KillSwitch(self.cfg.stop_file, closing=closing),
             mainnet=self.cfg.mainnet, limits=self.cfg.guard, reads=self.reads,
-            transport=self.deps.exchange_transport,
+            transport=self.deps.exchange_transport, closing=closing,
         )  # fmt: skip
 
 
@@ -207,10 +208,10 @@ def _approval(cfg: cf.Config, read: Callable[[str], int], deps: Deps, *, refuse:
     return not refuse
 
 
-def _info(cfg: cf.Config, deps: Deps) -> InfoClient:
+def _info(cfg: cf.Config, deps: Deps, *, timeout_s: float = 10.0) -> InfoClient:
     return InfoClient(
         url=MAINNET_INFO if cfg.mainnet else TESTNET_INFO, budget_per_minute=cfg.info_budget,
-        transport=deps.info_transport, clock=deps.clock, sleep=deps.sleep,
+        transport=deps.info_transport, clock=deps.clock, sleep=deps.sleep, timeout_s=timeout_s,
     )  # fmt: skip
 
 
@@ -267,9 +268,9 @@ def _v1_trigger(text: str | None, what: str, *, closing_sell: bool, band_bps: De
     return od.Trigger(t, t * (1 - band) if closing_sell else t * (1 + band), is_market=True)
 
 
-def _live_v1(s: Session) -> LiveV1:
+def _live_v1(s: Session, *, closing: bool = False) -> LiveV1:
     return LiveV1(
-        reads=s.reads, make_sender=s.sender, kill=KillSwitch(s.cfg.stop_file), now_ms=s.now_ms, sleep=s.deps.sleep,
+        reads=s.reads, make_sender=lambda: s.sender(closing=closing), kill=KillSwitch(s.cfg.stop_file), now_ms=s.now_ms, sleep=s.deps.sleep,
     )  # fmt: skip
 
 
@@ -331,6 +332,42 @@ def cmd_cancel(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     return _report(
         v1.cancel(_live_v1(s), args.coin, args.cloid, sl=sl, tp=tp, cloid=od.new_cloid_factory()), deps
     )
+
+
+def _closing_builder(cfg: cf.Config, deps: Deps) -> od.Builder | None:
+    """The builder for a close, or None: a fee that is not approved, or not read, never holds an exit back. It is read
+    by a client of its own, since a failed answer stops the client that got it, and given two seconds."""
+    if cfg.builder is None:
+        return None
+    try:
+        answer = _info(cfg, deps, timeout_s=2.0).post(
+            max_builder_fee_request(cfg.account, cfg.builder.address)
+        )
+        if parse_max_builder_fee(answer) >= cfg.builder.fee_tenths_bp:
+            return cfg.builder
+        why = "it is not approved"
+    except (InfoStop, ex.TransportUnknown) as exc:
+        why = f"its approval was not read: {exc}"
+    deps.out(f"closing without the builder fee ({why})")
+    return None
+
+
+def cmd_close(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
+    live = _live(cfg, args, deps)
+    _header(cfg, deps, live)
+    s = _session(cfg, args.coin, deps)
+
+    def preview(action: dict[str, Any], market: mk.Market, position: Decimal) -> None:
+        phase = s.reads.phase(args.coin)
+        guard_action(action, limits=cfg.guard, market=market, phase=phase, position=position, closing=True)
+
+    return _report(
+        v1.close(
+            _live_v1(s, closing=True), args.coin, band_bps=min(cfg.guard.max_limit_gap_bps, cfg.guard.max_exit_band_bps),
+            builder=_closing_builder(cfg, deps), cloid=od.new_cloid_factory(), dry=None if live else preview,
+        ),
+        deps,
+    )  # fmt: skip
 
 
 def cmd_order(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
@@ -642,6 +679,10 @@ def parser() -> argparse.ArgumentParser:
     ca.add_argument("--sl", help="the stop for what the entry filled, TRIGGER or TRIGGER:LIMIT")
     ca.add_argument("--tp")
     ca.add_argument("--live", action="store_true")
+    cl = sub.add_parser("close", help="close the whole position now, with one reduce-only order")
+    common(cl, trade=False)
+    cl.add_argument("--coin", required=True)
+    cl.add_argument("--live", action="store_true")
     g = sub.add_parser("peg", help=f"{EXPERIMENTAL}; a post-only entry that follows the touch")
     common(g, trade=True)
     g.add_argument("--experimental", action="store_true", help="required: says you have read the line above")
@@ -677,7 +718,7 @@ def parser() -> argparse.ArgumentParser:
 
 COMMANDS = {
     "check": cmd_check, "order": cmd_order, "peg": cmd_peg, "markets": cmd_markets, "status": cmd_status,
-    "protect": cmd_protect, "cancel": cmd_cancel,
+    "protect": cmd_protect, "cancel": cmd_cancel, "close": cmd_close,
     "approve-builder": cmd_approve_builder,
 }  # fmt: skip
 

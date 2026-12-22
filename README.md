@@ -62,9 +62,10 @@ the `[builder]` table.
 | `hxt status` | your position, open orders, and whether a stop covers it |
 | `hxt protect` | adds a stop to a position that lacks one |
 | `hxt cancel` | protects what has filled, then cancels the rest |
+| `hxt close` | closes the whole position now, with one order that can only reduce |
 | `hxt approve-builder` | opens a page on your machine to approve the fee with your wallet |
 
-All of them take `--config`. `touch ~/.hxt/STOP` blocks all new exposure until you delete the file.
+All of them take `--config`. `touch ~/.hxt/STOP` blocks all new exposure until you delete the file; `hxt close` still works.
 
 ## Every position under a live stop
 
@@ -74,7 +75,7 @@ All of them take `--config`. `touch ~/.hxt/STOP` blocks all new exposure until y
 | 2 | refused; nothing placed |
 | 5 | `UNPROTECTED`: a position has no full stop. Act now |
 | 6 | `UNKNOWN`: an answer was lost, or an order may still rest. Look at the venue |
-| 7 | protected, but `--watch` ended early |
+| 7 | protected, but not finished: `--watch` ended early, or `close` could not sell or buy back all of it |
 
 Every command is tested against a simulated venue that fails at each call in turn: lost answers, late fills, Ctrl-C.
 

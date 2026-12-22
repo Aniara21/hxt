@@ -259,3 +259,27 @@ def test_a_file_swapped_after_the_open_is_not_the_one_read(tmp_path, monkeypatch
     key = load_agent_key(path, account_address="0x" + "3" * 40)
     assert not impostor.exists()  # the swap did happen
     assert key.address == SDK_ADDR  # the opened file, not the impostor
+
+
+def test_a_closing_switch_passes_only_what_can_only_reduce(tmp_path):
+    from decimal import Decimal as D
+
+    from hxt import l1sign
+
+    ks = KillSwitch(tmp_path / "STOP", closing=True)
+    (tmp_path / "STOP").touch()
+
+    def ioc(reduce_only):
+        return l1sign.limit_order(
+            asset=110005, is_buy=False, px=D(185), sz=D(1), reduce_only=reduce_only, tif="Ioc"
+        )
+
+    ks.check(l1sign.order_action([ioc(True)], grouping="na"))
+    for action in (
+        l1sign.order_action([ioc(False)], grouping="na"),
+        {"type": "order", "orders": [], "grouping": "na"},
+        {"type": "order", "orders": [ioc(True), ioc(False)], "grouping": "na"},
+        {"type": "updateLeverage"},
+    ):
+        with pytest.raises(KillSwitchSet):
+            ks.check(action)
