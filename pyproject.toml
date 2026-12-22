@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hxt"
-version = "0.1.2"
+version = "0.1.3"
 description = "Trade HIP-3 stock and commodity perpetuals on Hyperliquid from your terminal: session-aware, with stops that are checked."
 readme = "README.md"
 license = "MIT"

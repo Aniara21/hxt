@@ -7,7 +7,9 @@ The tool never asks for, reads or stores any other secret. It refuses:
 - a file that does not hold exactly one 32-byte hex key;
 - the account's own key (the master key): the address the key derives must differ from the account address the
   configuration names. An agent key can trade but cannot withdraw; the master key can do both and never belongs on
-  a machine that runs a bot.
+  a machine that runs a bot;
+- a key the venue does not know as an agent of that account (`check_role`, on the answer to `userRole`): another main
+  wallet's key, or another account's agent, would trade an account this tool is not reading.
 
 The key lives in a private attribute, never in a repr, an error message or a log line.
 """
@@ -103,3 +105,37 @@ def load_agent_key(path: Path, *, account_address: str) -> AgentKey:
             "and give the tool only the agent's key"
         )
     return AgentKey(text, address)
+
+
+class RoleUnread(ValueError):
+    """The venue's answer does not say whose key this is."""
+
+
+def role_request(address: str) -> dict[str, Any]:
+    return {"type": "userRole", "user": address}
+
+
+def check_role(answer: Any, account: str) -> None:
+    """Return when the venue says the key is an agent of `account`. `KeyRefused` when it says anything else,
+    `RoleUnread` when the answer has a shape this tool does not know."""
+    role = answer.get("role") if isinstance(answer, Mapping) else None
+    if role == "agent":
+        data = answer.get("data")
+        user = data.get("user") if isinstance(data, Mapping) else None
+        if not isinstance(user, str):
+            raise RoleUnread(f"an agent of no named account: {answer!r}")
+        if user.lower() != account.lower():
+            raise KeyRefused(
+                "this key is an API wallet of another account, not of the one the configuration names"
+            )
+    elif role in ("user", "vault", "subAccount"):
+        raise KeyRefused(
+            "this is a main wallet's key, not an API wallet's. Take it off this machine, create an API wallet on the "
+            "venue's API page and give the tool only that key"
+        )
+    elif role == "missing":
+        raise KeyRefused(
+            "the venue does not know this key: the API wallet is not approved, or it has expired or been removed"
+        )
+    else:
+        raise RoleUnread(f"not an answer this tool knows: {answer!r}")

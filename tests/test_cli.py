@@ -80,9 +80,8 @@ def test_check_prints_the_disclosure_first_and_vets_the_key(tmp_path):
     code, lines, world = run(tmp_path, ["check", "--config", str(write_config(tmp_path))])
     assert code == 0 and lines[0].startswith("Builder fee: 1 bp") and BUILDER in lines[0]
     assert any("agent key: 0x" in x for x in lines)
-    assert [t for _, t, _ in world.info_log] == [
-        "maxBuilderFee"
-    ]  # check reads the builder approval, nothing else
+    # check reads whose key it is and the builder approval, nothing else
+    assert [t for _, t, _ in world.info_log] == ["userRole", "maxBuilderFee"]
     code, lines, _ = run(tmp_path, ["check", "--config", str(write_config(tmp_path, key_mode=0o644))])
     assert code == cli.REFUSED_EXIT and "REFUSED" in lines[-1]
 

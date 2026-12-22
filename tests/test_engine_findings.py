@@ -413,7 +413,7 @@ def test_13_check_reads_the_approval_and_refuses_an_unapproved_builder(tmp_path)
     world.max_fee = 10
     code, lines, _ = run(tmp_path, ["check", "--config", str(write_config(tmp_path))], world=world)
     assert code == 0 and any("approved" in x and "10" in x for x in lines)
-    assert [t for _, t, _ in world.info_log] == ["maxBuilderFee"] * 2
+    assert [t for _, t, _ in world.info_log] == ["userRole", "maxBuilderFee"] * 2
 
 
 def test_13_a_live_peg_refuses_when_the_approval_is_under_the_configured_fee(tmp_path):

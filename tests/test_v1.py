@@ -119,7 +119,7 @@ def test_a_stop_the_venue_calls_triggered_is_not_cover():
 
 def test_a_leg_waiting_on_a_resting_entry_is_not_cover_though_listed_as_a_position_stop():
     """The venue lists a zero-size leg of an entry that has not filled on its own too, with `isPositionTpsl` true;
-    only the entry's `children` tell it from a live stop (mainnet, 2026-12-22)."""
+    only the entry's `children` tell it from a live stop (other accounts' orders, read 2026-12-22)."""
     leg = row(oid=7, **WHOLE)
     entry = row(oid=6, isTrigger=False, orderType="Limit", reduceOnly=False, side="B", children=[leg])
     assert not book(2, entry, leg).covered and not book(2, leg, entry).covered

@@ -39,9 +39,9 @@ from hxt import markets as mk
 from hxt import orders as od
 from hxt.guard import GuardRefused
 from hxt.info import MAINNET_INFO, TESTNET_INFO, InfoClient, InfoStop
-from hxt.keys import KeyRefused, load_agent_key
+from hxt.keys import KeyRefused, RoleUnread, check_role, load_agent_key, role_request
 from hxt.killswitch import KillSwitch, KillSwitchSet
-from hxt.nonce import NonceSource
+from hxt.nonce import NonceRefused, NonceSource
 from hxt.peg import End, PeggedEntry, PegPlan, PegRefused
 from hxt.send import (
     InfoReads,
@@ -62,6 +62,7 @@ DEFINITE_REFUSALS = (
     GuardRefused,
     KillSwitchSet,
     KeyRefused,
+    NonceRefused,
     SignRefused,
     od.PlanRefused,
     PegRefused,
@@ -162,14 +163,29 @@ class Session:
         `deps.clock`, so one command never reads two clocks."""
         return int((self._start.timestamp() + self.deps.clock() - self._at) * 1000)
 
-    def sender(self, *, closing: bool = False) -> Sender:
+    def sender(self, *, closing: bool = False, opening: bool = False) -> Sender:
         key = load_agent_key(self.cfg.key_file, account_address=self.cfg.account)
+        self._own_agent(key.address, opening=opening)
         return Sender(
             key=key, nonces=NonceSource(self.cfg.nonce_file, clock_ms=self.now_ms),
             kill=KillSwitch(self.cfg.stop_file, closing=closing),
             mainnet=self.cfg.mainnet, limits=self.cfg.guard, reads=self.reads,
             transport=self.deps.exchange_transport, closing=closing,
         )  # fmt: skip
+
+    def _own_agent(self, address: str, *, opening: bool) -> None:
+        """Refuse a key the venue does not know as this account's agent, before anything is signed with it. A lookup
+        that fails refuses new exposure and never holds back a stop, a cancel or a close. A client of its own: a
+        failed answer stops the client that got it."""
+        try:
+            check_role(
+                _info(self.cfg, self.deps, timeout_s=2.0).post(role_request(address)), self.cfg.account
+            )
+        except (InfoStop, ex.TransportUnknown, RoleUnread) as exc:
+            why = f"whose key this is was not read ({exc})"
+            if opening:
+                raise KeyRefused(why) from exc
+            self.deps.out(f"{why}; going on, since this command opens nothing")
 
 
 def _session(cfg: cf.Config, coin: str, deps: Deps) -> Session:
@@ -244,8 +260,13 @@ def cmd_check(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     except KeyRefused as exc:
         deps.out(f"agent key: REFUSED: {exc}")
         return REFUSED_EXIT
-    deps.out(f"agent key: {key.address} (owner-only file; not the account's own key)")
     info = _info(cfg, deps)
+    try:
+        check_role(info.post(role_request(key.address)), cfg.account)
+    except (KeyRefused, RoleUnread) as exc:
+        deps.out(f"agent key: REFUSED: {exc}")
+        return REFUSED_EXIT
+    deps.out(f"agent key: {key.address} (owner-only file; an API wallet of this account)")
 
     def approved(builder: str) -> int:
         return parse_max_builder_fee(info.post(max_builder_fee_request(cfg.account, builder)))
@@ -268,9 +289,9 @@ def _v1_trigger(text: str | None, what: str, *, closing_sell: bool, band_bps: De
     return od.Trigger(t, t * (1 - band) if closing_sell else t * (1 + band), is_market=True)
 
 
-def _live_v1(s: Session, *, closing: bool = False) -> LiveV1:
+def _live_v1(s: Session, *, closing: bool = False, opening: bool = False) -> LiveV1:
     return LiveV1(
-        reads=s.reads, make_sender=lambda: s.sender(closing=closing), kill=KillSwitch(s.cfg.stop_file), now_ms=s.now_ms, sleep=s.deps.sleep,
+        reads=s.reads, make_sender=lambda: s.sender(closing=closing, opening=opening), kill=KillSwitch(s.cfg.stop_file), now_ms=s.now_ms, sleep=s.deps.sleep,
     )  # fmt: skip
 
 
@@ -422,7 +443,7 @@ def cmd_order(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     if not _approval(cfg, s.reads.max_builder_fee, deps, refuse=live) or not live:
         return REFUSED_EXIT if live else 0
     r = v1.order(
-        _live_v1(s), args.coin, is_buy=args.side == "buy", size=_dec(args.size, "--size"),
+        _live_v1(s, opening=True), args.coin, is_buy=args.side == "buy", size=_dec(args.size, "--size"),
         limit_px=_dec(args.limit, "--limit"), tif=args.tif, sl=sl, tp=tp, builder=cfg.builder,
         cloid=od.new_cloid_factory(ids), watch=watch,
     )  # fmt: skip
@@ -479,7 +500,7 @@ def cmd_peg(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
         return REFUSED_EXIT if live else 0
     try:
         engine = PeggedEntry(
-            plan=plan, venue=LiveVenue(reads=s.reads, sender=s.sender()), builder=cfg.builder,
+            plan=plan, venue=LiveVenue(reads=s.reads, sender=s.sender(opening=True)), builder=cfg.builder,
             cloid=od.new_cloid_factory(), alert=lambda m: deps.out(f"ALERT {m}"), kill=KillSwitch(cfg.stop_file),
         )  # fmt: skip
     except (PegRefused, KeyRefused) as exc:

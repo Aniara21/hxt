@@ -53,6 +53,7 @@ from hxt import orders as od
 from hxt.guard import GuardRefused
 from hxt.killswitch import KillSwitch, KillSwitchSet
 from hxt.markets import Market
+from hxt.nonce import NonceRefused
 from hxt.status import OI_CAP, classify
 
 
@@ -134,7 +135,7 @@ class PegPlan:
 
 
 #: Definite refusals before or at the venue: nothing was placed.
-REFUSED = (ex.VenueRefused, GuardRefused, KillSwitchSet)
+REFUSED = (ex.VenueRefused, GuardRefused, KillSwitchSet, NonceRefused)
 
 
 @dataclass

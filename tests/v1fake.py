@@ -86,7 +86,7 @@ class FOrder:
     @property
     def whole(self) -> bool:
         """A TP/SL sent with size zero: of the whole position, whatever that becomes. The only kind the venue lists
-        with `isPositionTpsl` true; one sent with a size is fixed and listed as a plain stop (mainnet, 2026-12-22)."""
+        with `isPositionTpsl` true; one sent with a size is fixed and listed as a plain stop (other accounts' orders, read 2026-12-22)."""
         return self.kind != "limit" and self.orig_sz == 0
 
     @property

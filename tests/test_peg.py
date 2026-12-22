@@ -9,6 +9,7 @@ import pytest
 from hxt import exchange as ex
 from hxt import orders as od
 from hxt.markets import Market
+from hxt.nonce import NonceRefused
 from hxt.peg import End, FlattenInBand, HoldAndAlert, PeggedEntry, PegPlan, PegRefused
 
 COIN = "xyz:TSLA"
@@ -358,6 +359,29 @@ def test_switch_set_refuses_the_configured_flatten(tmp_path):
     assert "flatten was refused" in e.alerts[-1] and "kill switch" in e.alerts[-1]
     assert v.kinds() == ["entry", "bracket", "cancel"]  # no flatten reached the venue
     assert v.pos == D(1)
+
+
+def test_a_nonce_refusal_of_the_first_entry_leaves_nothing_named_as_open():
+    v = FakeVenue()
+    e = engine(v)
+    v.script = [NonceRefused("damaged nonce file")] * 9
+    while (end := e.step()) is None:
+        pass
+    assert end is not None and v.pos == 0 and v.orders == {}
+    assert "nonce" in "\n".join(e.log) and "resting entry none" in e.open_report("0")
+    assert "never shown" not in "\n".join(e.log) and "not read back" not in e.open_report("0")
+
+
+def test_a_nonce_refusal_of_the_bracket_is_an_alert_not_a_lost_answer():
+    v = FakeVenue()
+    e = engine(v, bracket_retries=1)
+    e.step()
+    v.fill(0, "2", status="filled")
+    v.script = [NonceRefused("damaged nonce file")] * 9
+    while (end := e.step()) is None:
+        pass
+    assert end is End.HELD_ALERT and "held without a bracket" in e.alerts[-1]
+    assert "never shown" not in "\n".join(e.log)
 
 
 # --- nothing leaves step() (finding 4, cases A to C) ----------------------------------------------

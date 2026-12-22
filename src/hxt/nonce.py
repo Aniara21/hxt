@@ -4,7 +4,7 @@ The venue keeps each signer's highest nonces and refuses a nonce it has seen, an
 own clock (two days back, one day ahead). Two processes signing with one agent key, unlocked, would draw the same
 millisecond; so the read-increment-write holds an exclusive `flock` on a sibling lock file, and the last nonce is
 written to disk (owner-only) so it survives a restart. A nonce file that cannot be read stops the tool rather
-than starting again from the clock.
+than starting again from the clock: another process may be signing. A refusal here is definite, nothing was sent.
 """
 
 from __future__ import annotations
@@ -51,9 +51,13 @@ class NonceSource:
         try:
             value = json.loads(self.path.read_text(encoding="utf-8"))["nonce"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise NonceRefused(f"{self.path}: unreadable nonce file; refusing to guess") from exc
+            raise NonceRefused(
+                f"{self.path}: damaged nonce file; if no other hxt is running, delete it and run again"
+            ) from exc
         if type(value) is not int or value < 0:
-            raise NonceRefused(f"{self.path}: the stored nonce is not a non-negative integer")
+            raise NonceRefused(
+                f"{self.path}: damaged nonce file (not a non-negative integer); if no other hxt is running, delete it and run again"
+            )
         return value
 
     def _next(self, floor: int) -> int:

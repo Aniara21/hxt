@@ -53,6 +53,8 @@ class World:
         self.meta = None  # a replacement metaAndAssetCtxs answer, to change the venue mid-run
         self.dexs = None  # a replacement perpDexs answer
         self.max_fee = 10  # maxBuilderFee: what the account approved, in tenths of a basis point
+        # userRole of the key: an agent of the tests' account
+        self.role: object = {"role": "agent", "data": {"user": "0x" + "3" * 40}}
         self.size: dict[str, str] = {}  # cloid -> original size
         self.filled: dict[str, D] = {}  # cloid -> size filled
         self.entries: list[str] = []  # the client ids of orders that add exposure, in order
@@ -78,6 +80,8 @@ class World:
             return httpx.Response(200, json=self.dexs or SNAP["perpDexs"])
         if kind == "maxBuilderFee":
             return httpx.Response(200, json=self.max_fee)
+        if kind == "userRole":
+            return httpx.Response(200, json=self.role)
         if kind == "metaAndAssetCtxs":
             return httpx.Response(200, json=self.meta or SNAP["metaAndAssetCtxs"][body["dex"]])
         if kind == "clearinghouseState":

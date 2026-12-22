@@ -20,7 +20,7 @@ What v1 trusts the venue for (the comments and tests name these):
 - T4: a TP/SL sent with size zero is of the whole position, whatever that becomes: it is listed with `isPositionTpsl`
   true and `sz` and `origSz` zero. One sent with a size is listed with `isPositionTpsl` false. A zero-size leg of an
   entry that still rests looks like the first, and is named in the entry's `children`; when the entry goes, its
-  legs go with it. hxt's own legs carry a size and never look like cover (mainnet, 2026-12-22);
+  legs go with it. hxt's own legs carry a size and never look like cover (other accounts' orders, read 2026-12-22);
 - T5: a stop's `orderType` is "Stop Market" or "Stop Limit";
 - T6: no action is applied after its `expiresAfter`;
 - T7: an answer whose `status` is not `ok` applied nothing;
@@ -47,6 +47,7 @@ from hxt.guard import GuardRefused
 from hxt.info import InfoStop
 from hxt.keys import KeyRefused
 from hxt.killswitch import KillSwitchSet
+from hxt.nonce import NonceRefused
 from hxt.status import StatusStop
 from hxt.wire import SignRefused
 
@@ -78,7 +79,7 @@ ALERT_NOT_SENT = (
     "ALERT position held, its stop was never sent: close it or set a stop by hand (or fix the cause above and run "
     "hxt protect)"
 )
-REFUSALS = (GuardRefused, KillSwitchSet, KeyRefused, SignRefused, od.PlanRefused)
+REFUSALS = (GuardRefused, KillSwitchSet, KeyRefused, NonceRefused, SignRefused, od.PlanRefused)
 READ_ERRORS = (ex.TransportUnknown, InfoStop, StatusStop, mk.VenueChanged)
 
 
