@@ -30,6 +30,22 @@ guard: allowed (mark gap 2.2 bp, limit gap 5.2 bp)
 - **Dry run by default.** An order goes out only with `live = true` in the config *and* `--live` on the command line.
 - **Script friendly.** One command per action, and an exit code for every outcome.
 
+## Check it before you trust it
+
+Fake trading bots that steal keys are common, and this is a new project from an account with no history. So don't take its
+word for anything:
+
+- **The key it uses.** An API wallet key, which can trade but cannot withdraw: [Hyperliquid's API page](https://app.hyperliquid.xyz/API)
+  says so. Give it your main wallet's key and it refuses. No tool should ever get that one.
+- **What it can sign.** Orders, cancels and leverage, on HIP-3 markets only. [`l1sign.py`](src/hxt/l1sign.py) refuses
+  everything else, transfers and withdrawals included. You approve the fee in your own wallet.
+- **Where it connects.** `api.hyperliquid.xyz`, or the test network's address. A network monitor will show you.
+- **What it installs.** Three packages, pinned to exact versions in [`pyproject.toml`](pyproject.toml), and what they need.
+- **What can still go wrong.** A stolen API wallet key can't withdraw, but it can lose your money in bad trades. Keep little in
+  the account, give the key an expiry date, and remove it on the venue's API page when you stop.
+
+The dry run below needs no key at all. Start there.
+
 ## Start
 
 Python 3.11 or later, from a clone of this repository:
@@ -93,5 +109,7 @@ printed on every run and works only after you approve it, once, in your wallet. 
 - A market whose hours `hxt` does not know is reduce-only until you set them under `[sessions]`.
 - Whether you may trade here depends on the venue's terms, the market deployer's terms and your local law. That is yours to
   check.
+
+Questions and problems: open an issue, or write to [@hxtcli](https://x.com/hxtcli) on X.
 
 Not affiliated with Hyperliquid or any market deployer. HYPERLIQUID is a trademark of Hyper Foundation. Not financial advice. [MIT licence](LICENSE), no warranty.
