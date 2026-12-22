@@ -1,0 +1,96 @@
+# hxt
+
+**Trade stock and commodity perpetuals on Hyperliquid from your terminal, with a guard that knows when the real market is
+closed and stops that are checked, not assumed.**
+
+HIP-3 perpetuals trade around the clock. The stocks behind them do not. Outside market hours the oracle and the mark can
+drift apart, books thin out, and an ordinary order goes through anyway. `hxt` checks first:
+
+```
+$ hxt order --config hxt.toml --coin xyz:NVDA --buy --size 1 --limit 134.7 --tp 138.7 --sl 132
+xyz:NVDA: oracle 134.63, mark 134.65, session extended, held 0
+REFUSED, nothing sent: xyz:NVDA: the session is extended; new exposure is allowed only in ['regular'] (reduce-only mode)
+```
+
+Allow extended hours in your config and the same order passes, with its take-profit and stop in the same action:
+
+```
+guard: allowed (mark gap 2.2 bp, limit gap 5.2 bp)
+```
+
+## Why use it
+
+- **Session aware.** Pre-market, overnight, weekends, holidays and early closes, per market. You choose when new exposure
+  is allowed; at any other time it only reduces.
+- **Price guard.** Refuses an order when the mark is too far from the oracle, or your limit is too far from the market.
+- **Stops that are checked.** It reads the venue back after sending, and says `UNPROTECTED` if a position has no live stop
+  over all of it.
+- **Your keys stay yours.** Runs on your machine with an agent key. It refuses your main wallet's key, and talks to nothing
+  but the venue's API. No telemetry.
+- **Dry run by default.** An order goes out only with `live = true` in the config *and* `--live` on the command line.
+- **Script friendly.** One command per action, and an exit code for every outcome.
+
+## Start
+
+Python 3.11 or later, from a clone of this repository:
+
+```
+pip install .
+cp hxt.example.toml hxt.toml            # add your account address
+hxt order --config hxt.toml --coin xyz:NVDA --buy --size 1 --limit 134.7 --tp 138.7 --sl 132
+```
+
+That is a dry run on live prices: it needs no key and sends nothing. Use a limit near the current price. Outside US market
+hours the order is refused, unless you add `"extended"` to `allowed_sessions` in the config.
+
+When you want to trade, create an API wallet for your account on the venue's site and save its key:
+
+```
+mkdir -p ~/.hxt && (umask 077; cat > ~/.hxt/agent.key)   # paste the API wallet's key, then Enter and Ctrl-D
+hxt approve-builder --config hxt.toml   # opens a local page: approve the fee with your own wallet
+hxt check --config hxt.toml             # checks your agent key, the fee approval and the limits
+```
+
+Then set `live = true` and add `--live` to the command. To practise with play money, set `network = "testnet"` and delete
+the `[builder]` table.
+
+| Command | What it does |
+|---|---|
+| `hxt markets --config hxt.toml --dex xyz` | every market and its session right now |
+| `hxt order` | a limit order with take-profit and stop |
+| `hxt order --tif Alo --watch` | a resting order, protected as it fills |
+| `hxt status` | your position, open orders, and whether a stop covers it |
+| `hxt protect` | adds a stop to a position that lacks one |
+| `hxt cancel` | protects what has filled, then cancels the rest |
+| `hxt approve-builder` | opens a page on your machine to approve the fee with your wallet |
+
+All of them take `--config`. `touch ~/.hxt/STOP` blocks all new exposure until you delete the file.
+
+## Every position under a live stop
+
+| Exit | Meaning |
+|---|---|
+| 0 | done; whatever is held has a stop over all of it |
+| 2 | refused; nothing placed |
+| 5 | `UNPROTECTED`: a position has no full stop. Act now |
+| 6 | `UNKNOWN`: an answer was lost, or an order may still rest. Look at the venue |
+| 7 | protected, but `--watch` ended early |
+
+Every command is tested against a simulated venue that fails at each call in turn: lost answers, late fills, Ctrl-C.
+
+## Fee
+
+The builder fee in the example config pays this tool's author 1 bp (0.01 %) of each fill, on top of the venue's fees. It is
+printed on every run and works only after you approve it, once, in your wallet. Delete the `[builder]` table to pay nothing; everything still works.
+
+## Know before you trade
+
+- Early software. Orders have been placed and cancelled on the test network; fills are tested only in simulation, and nothing
+  has run on mainnet yet. Start small.
+- These are leveraged derivatives. You can lose all your margin, and price can gap through a stop.
+- With `--watch`, a new fill can wait up to 5 seconds or so for its stop.
+- A market whose hours `hxt` does not know is reduce-only until you set them under `[sessions]`.
+- Whether you may trade here depends on the venue's terms, the market deployer's terms and your local law. That is yours to
+  check.
+
+Not affiliated with Hyperliquid or any market deployer. Not financial advice. [MIT licence](LICENSE), no warranty.

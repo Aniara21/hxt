@@ -1,0 +1,18 @@
+# Copy to hxt.toml and fill in the addresses (lowercase). Every key is explained in src/hxt/config.py.
+
+[account]
+address = "0xYOUR_ACCOUNT"         # the account the agent trades for (public; never its key)
+key_file = "~/.hxt/agent.key"      # the agent key, mode 600; never your account's own key
+network = "mainnet"                # for "testnet", also delete the [builder] table
+live = false                       # orders are sent only with this true AND --live on the command line
+
+# The builder fee pays this tool's author on every fill. Delete this table to pay no fee: everything still works.
+[builder]
+address = "0x3bc905c8cf08d147d8b49e7fbfb01c537a8ca77d"
+fee_tenths_bp = 10                 # 10 = 1 bp = 0.01 % of notional
+
+[guard]
+max_mark_gap_bps = 50
+max_limit_gap_bps = 100
+max_exit_band_bps = 300
+allowed_sessions = ["regular"]     # add "extended" to open exposure in pre, post and overnight sessions

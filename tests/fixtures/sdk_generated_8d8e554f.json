@@ -1,0 +1,948 @@
+{
+ "label": "SDK-generated at 8d8e554f",
+ "commit": "8d8e554faf30b53be91deb69679aba4ee8cdf626",
+ "files_sha256": {
+  "hyperliquid/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "hyperliquid/utils/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "hyperliquid/utils/signing.py": "938ec0a1f9611874b423ca946696e19a71d32d14709f521ea5d526f4398c0b85",
+  "hyperliquid/utils/types.py": "5161dfcfc5ea39f1540d4e68ffd79520b9f5ab7aff9ce88a8440d6e6dabb88ba"
+ },
+ "key": "the SDK test suite's published key (tests/signing_test.py); it holds nothing",
+ "vectors": [
+  {
+   "name": "builder_order_gtc_cloid_na",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": true,
+      "p": "186.25",
+      "s": "2.5",
+      "r": false,
+      "t": {
+       "limit": {
+        "tif": "Gtc"
+       }
+      },
+      "c": "0x0000000000000000000000000000abcd"
+     }
+    ],
+    "grouping": "na",
+    "builder": {
+     "b": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+     "f": 30
+    }
+   },
+   "nonce": 1765700000000,
+   "expires_after": null,
+   "action_hash": "0x9c8b637ec7902c7b5475d4139562bcd96388fdab43cfe4b8d775a53d6cea51f7",
+   "signatures": {
+    "mainnet": {
+     "r": "0x70cad1c041cea0292c9db760ff321ee730b7d1544dbb4dcc9954ab154bf5c987",
+     "s": "0x1c3f824709a9d1acc13746bbbb085a0d24b678dc0a8e1bd6c1c3302311b60808",
+     "v": 27
+    },
+    "testnet": {
+     "r": "0x91b32def585bdf60df6473a887dab42e6baed44857e8bb784d87ffe5c211c181",
+     "s": "0x7266159fc091cad24965bfbb5e616443c38d29e085c2156cc1a00fa32a57a5e0",
+     "v": 28
+    }
+   }
+  },
+  {
+   "name": "builder_order_alo_na_expires",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": true,
+      "p": "186.25",
+      "s": "2.5",
+      "r": false,
+      "t": {
+       "limit": {
+        "tif": "Alo"
+       }
+      }
+     }
+    ],
+    "grouping": "na",
+    "builder": {
+     "b": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+     "f": 30
+    }
+   },
+   "nonce": 1765700000000,
+   "expires_after": 1765700060000,
+   "action_hash": "0xa040e62609bd2dd68d31ec3af4380d4619033b4a6964ddf4a2660f801cfb9fde",
+   "signatures": {
+    "mainnet": {
+     "r": "0x767cf3cb54f3ccb18f5b36da965fb87a82c1694bc0d36d914e44ea17cd62de63",
+     "s": "0x789c8714607448ba0ac35bc97d3271a193d0ffb8e7ccb391282a5f11d6429945",
+     "v": 28
+    },
+    "testnet": {
+     "r": "0x7b0959f049fed08e554aa27f446b336fdf221efa3952f274abf57a0225db2231",
+     "s": "0x4ed9e630a5095eb522930252ece99b0bf816a52b69668d4e33098b4edaebdfa7",
+     "v": 27
+    }
+   }
+  },
+  {
+   "name": "builder_normal_tpsl",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": true,
+      "p": "186.25",
+      "s": "2.5",
+      "r": false,
+      "t": {
+       "limit": {
+        "tif": "Gtc"
+       }
+      },
+      "c": "0x0000000000000000000000000000abcd"
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "195",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "195",
+        "tpsl": "tp"
+       }
+      }
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "177",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": false,
+        "triggerPx": "178",
+        "tpsl": "sl"
+       }
+      }
+     }
+    ],
+    "grouping": "normalTpsl",
+    "builder": {
+     "b": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+     "f": 30
+    }
+   },
+   "nonce": 1765700000000,
+   "expires_after": null,
+   "action_hash": "0xf6b7956990442c49f96bfe24063bab3951924a8c5109150d99d3aefa42adec28",
+   "signatures": {
+    "mainnet": {
+     "r": "0x24e00e88c45a6a35cbb3b248ca6ae06c350dca71b8df5455d2090ec5c1a203fc",
+     "s": "0x7f470a47ea47a6067c3664c0793baa892ae99a74556331883e0251e31fef5bf",
+     "v": 27
+    },
+    "testnet": {
+     "r": "0x73c69036772c3120df3949536353be31f2e54a67bcdca720a2dd4206da5b322e",
+     "s": "0x6e9ee8f9271da023805c30816361367872704d8badfc8a2d72dfc7fa6bbdd534",
+     "v": 28
+    }
+   }
+  },
+  {
+   "name": "builder_position_tpsl",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": false,
+      "p": "195",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "195",
+        "tpsl": "tp"
+       }
+      }
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "177",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "178",
+        "tpsl": "sl"
+       }
+      }
+     }
+    ],
+    "grouping": "positionTpsl",
+    "builder": {
+     "b": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+     "f": 30
+    }
+   },
+   "nonce": 1765700000000,
+   "expires_after": null,
+   "action_hash": "0x9124e5e791d1052fcd1f7b7c697c7256d43e732d979edb25051540fd9151f3d5",
+   "signatures": {
+    "mainnet": {
+     "r": "0x1bf4098509d8af7027eaf1f70037de0778a592a22845aa0d9b319727286b122",
+     "s": "0x1b47270980852e494d49cc8416513438a26b897c5ef0cc316ec281c9da2f2663",
+     "v": 27
+    },
+    "testnet": {
+     "r": "0x179e050b3a7e540c8c6a40e11a0a367854bf7ba1fc666a6f207b3f91335efb5b",
+     "s": "0x19662318d716e2670ee8855d7448ffe0399a7474111860c5dd919acc783c7997",
+     "v": 27
+    }
+   }
+  },
+  {
+   "name": "no_builder_normal_tpsl",
+   "kind": "l1",
+   "action": {
+    "type": "order",
+    "orders": [
+     {
+      "a": 110005,
+      "b": true,
+      "p": "186.25",
+      "s": "2.5",
+      "r": false,
+      "t": {
+       "limit": {
+        "tif": "Alo"
+       }
+      }
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "195",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": true,
+        "triggerPx": "195",
+        "tpsl": "tp"
+       }
+      }
+     },
+     {
+      "a": 110005,
+      "b": false,
+      "p": "177",
+      "s": "2.5",
+      "r": true,
+      "t": {
+       "trigger": {
+        "isMarket": false,
+        "triggerPx": "178",
+        "tpsl": "sl"
+       }
+      }
+     }
+    ],
+    "grouping": "normalTpsl"
+   },
+   "nonce": 1765700000000,
+   "expires_after": null,
+   "action_hash": "0x49493d138f681be7fb09aa97f74938b8fd5e0df7445be8c921adf2d007d80a34",
+   "signatures": {
+    "mainnet": {
+     "r": "0xaf21d802990b355f4c5c94a67770c4644142b4870f08fe3915ae1d4eae676ae4",
+     "s": "0x717a9a6b83a6db37068ac14fee4285fb00b45548690644761a716403d1f827c6",
+     "v": 27
+    },
+    "testnet": {
+     "r": "0x9b88750ff6e5bfe4cf6364f7c60350afb753a9ba680c187ad28307886e863b3f",
+     "s": "0x7725c32f7b345bac75e1861daf1bff55196fdc305ee434fb7f928ba74f382a6c",
+     "v": 27
+    }
+   }
+  },
+  {
+   "name": "approve_builder_fee_3bp",
+   "kind": "user_signed",
+   "primary_type": "HyperliquidTransaction:ApproveBuilderFee",
+   "types": [
+    {
+     "name": "hyperliquidChain",
+     "type": "string"
+    },
+    {
+     "name": "maxFeeRate",
+     "type": "string"
+    },
+    {
+     "name": "builder",
+     "type": "address"
+    },
+    {
+     "name": "nonce",
+     "type": "uint64"
+    }
+   ],
+   "by_network": {
+    "mainnet": {
+     "signed_message": {
+      "maxFeeRate": "0.03%",
+      "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+      "nonce": 1765700000000,
+      "type": "approveBuilderFee",
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Mainnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveBuilderFee": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "maxFeeRate",
+         "type": "string"
+        },
+        {
+         "name": "builder",
+         "type": "address"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveBuilderFee",
+      "message": {
+       "maxFeeRate": "0.03%",
+       "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+       "nonce": 1765700000000,
+       "type": "approveBuilderFee",
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Mainnet"
+      }
+     },
+     "signature": {
+      "r": "0x50d7483830e3e866a22c53f3e64785bbc79a34449a8974bf9bb212799646beff",
+      "s": "0x1e966c91056c446d6d1e35b4196d6fc9e06ed7be9da50ded8a61a6e84a5dc80e",
+      "v": 27
+     }
+    },
+    "testnet": {
+     "signed_message": {
+      "maxFeeRate": "0.03%",
+      "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+      "nonce": 1765700000000,
+      "type": "approveBuilderFee",
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Testnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveBuilderFee": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "maxFeeRate",
+         "type": "string"
+        },
+        {
+         "name": "builder",
+         "type": "address"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveBuilderFee",
+      "message": {
+       "maxFeeRate": "0.03%",
+       "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+       "nonce": 1765700000000,
+       "type": "approveBuilderFee",
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Testnet"
+      }
+     },
+     "signature": {
+      "r": "0x9ba5af18c4dc1148f8597f218a5a48cf8e5f307b7b89fff5f1f97a0ec53d5c97",
+      "s": "0x78ac3e7e37655db3496b75358c72df94ae35301631630c6d8c5f60660651ff5",
+      "v": 27
+     }
+    }
+   }
+  },
+  {
+   "name": "approve_builder_fee_doc_example",
+   "kind": "user_signed",
+   "primary_type": "HyperliquidTransaction:ApproveBuilderFee",
+   "types": [
+    {
+     "name": "hyperliquidChain",
+     "type": "string"
+    },
+    {
+     "name": "maxFeeRate",
+     "type": "string"
+    },
+    {
+     "name": "builder",
+     "type": "address"
+    },
+    {
+     "name": "nonce",
+     "type": "uint64"
+    }
+   ],
+   "by_network": {
+    "mainnet": {
+     "signed_message": {
+      "maxFeeRate": "0.001%",
+      "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+      "nonce": 1765700000000,
+      "type": "approveBuilderFee",
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Mainnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveBuilderFee": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "maxFeeRate",
+         "type": "string"
+        },
+        {
+         "name": "builder",
+         "type": "address"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveBuilderFee",
+      "message": {
+       "maxFeeRate": "0.001%",
+       "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+       "nonce": 1765700000000,
+       "type": "approveBuilderFee",
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Mainnet"
+      }
+     },
+     "signature": {
+      "r": "0xf6551b6111e1927951d19c60a992c33d895a4413ea7f4039b2cca4f5c90476a1",
+      "s": "0x64f512315b14a33f725b1e586b846d12a0c5fed33c324dba0cb6e5619a818750",
+      "v": 28
+     }
+    },
+    "testnet": {
+     "signed_message": {
+      "maxFeeRate": "0.001%",
+      "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+      "nonce": 1765700000000,
+      "type": "approveBuilderFee",
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Testnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveBuilderFee": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "maxFeeRate",
+         "type": "string"
+        },
+        {
+         "name": "builder",
+         "type": "address"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveBuilderFee",
+      "message": {
+       "maxFeeRate": "0.001%",
+       "builder": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d",
+       "nonce": 1765700000000,
+       "type": "approveBuilderFee",
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Testnet"
+      }
+     },
+     "signature": {
+      "r": "0x8b38dcb69360dbfede076040c02cb3d0b9a80cd9cce2d6c27573b9751213ceb",
+      "s": "0x78264d1177b8cf47e1f575d67d29596c9547c6bfde76171adfd66baa7fa20008",
+      "v": 28
+     }
+    }
+   }
+  },
+  {
+   "name": "approve_agent_named",
+   "kind": "user_signed",
+   "primary_type": "HyperliquidTransaction:ApproveAgent",
+   "types": [
+    {
+     "name": "hyperliquidChain",
+     "type": "string"
+    },
+    {
+     "name": "agentAddress",
+     "type": "address"
+    },
+    {
+     "name": "agentName",
+     "type": "string"
+    },
+    {
+     "name": "nonce",
+     "type": "uint64"
+    }
+   ],
+   "by_network": {
+    "mainnet": {
+     "signed_message": {
+      "type": "approveAgent",
+      "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+      "agentName": "tool",
+      "nonce": 1765700000000,
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Mainnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveAgent": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "agentAddress",
+         "type": "address"
+        },
+        {
+         "name": "agentName",
+         "type": "string"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveAgent",
+      "message": {
+       "type": "approveAgent",
+       "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+       "agentName": "tool",
+       "nonce": 1765700000000,
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Mainnet"
+      }
+     },
+     "signature": {
+      "r": "0x842a76f542f151fd5fbb242078c06a2e3a542fc7e12dd33e4a471528852c2c15",
+      "s": "0x4d7d7c698465cb4d5b025c975eefde6144e809f173ba318c4a541b737173a3c",
+      "v": 28
+     }
+    },
+    "testnet": {
+     "signed_message": {
+      "type": "approveAgent",
+      "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+      "agentName": "tool",
+      "nonce": 1765700000000,
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Testnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveAgent": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "agentAddress",
+         "type": "address"
+        },
+        {
+         "name": "agentName",
+         "type": "string"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveAgent",
+      "message": {
+       "type": "approveAgent",
+       "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+       "agentName": "tool",
+       "nonce": 1765700000000,
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Testnet"
+      }
+     },
+     "signature": {
+      "r": "0xdd291a435beaf5ab258e30691155e282d9299f4bda3f12837d09265c96cc0f78",
+      "s": "0x2466263d5a4dcf0531b49ca6e1d896dcd5bc2f4486ad2f86039e82726ae8850",
+      "v": 27
+     }
+    }
+   }
+  },
+  {
+   "name": "approve_agent_unnamed",
+   "kind": "user_signed",
+   "primary_type": "HyperliquidTransaction:ApproveAgent",
+   "types": [
+    {
+     "name": "hyperliquidChain",
+     "type": "string"
+    },
+    {
+     "name": "agentAddress",
+     "type": "address"
+    },
+    {
+     "name": "agentName",
+     "type": "string"
+    },
+    {
+     "name": "nonce",
+     "type": "uint64"
+    }
+   ],
+   "by_network": {
+    "mainnet": {
+     "signed_message": {
+      "type": "approveAgent",
+      "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+      "agentName": "",
+      "nonce": 1765700000000,
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Mainnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveAgent": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "agentAddress",
+         "type": "address"
+        },
+        {
+         "name": "agentName",
+         "type": "string"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveAgent",
+      "message": {
+       "type": "approveAgent",
+       "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+       "agentName": "",
+       "nonce": 1765700000000,
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Mainnet"
+      }
+     },
+     "signature": {
+      "r": "0x1be7dd693f1ae7f6a07bd17333aa0ce305b8e9b10789d38ea8acd9aba550b059",
+      "s": "0x4ca0e6f393c949e1a67a0468d930d04ce84755bc34443d69029dfcc18e86c3ea",
+      "v": 27
+     }
+    },
+    "testnet": {
+     "signed_message": {
+      "type": "approveAgent",
+      "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+      "agentName": "",
+      "nonce": 1765700000000,
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Testnet"
+     },
+     "typed_data": {
+      "domain": {
+       "name": "HyperliquidSignTransaction",
+       "version": "1",
+       "chainId": 421614,
+       "verifyingContract": "0x0000000000000000000000000000000000000000"
+      },
+      "types": {
+       "HyperliquidTransaction:ApproveAgent": [
+        {
+         "name": "hyperliquidChain",
+         "type": "string"
+        },
+        {
+         "name": "agentAddress",
+         "type": "address"
+        },
+        {
+         "name": "agentName",
+         "type": "string"
+        },
+        {
+         "name": "nonce",
+         "type": "uint64"
+        }
+       ],
+       "EIP712Domain": [
+        {
+         "name": "name",
+         "type": "string"
+        },
+        {
+         "name": "version",
+         "type": "string"
+        },
+        {
+         "name": "chainId",
+         "type": "uint256"
+        },
+        {
+         "name": "verifyingContract",
+         "type": "address"
+        }
+       ]
+      },
+      "primaryType": "HyperliquidTransaction:ApproveAgent",
+      "message": {
+       "type": "approveAgent",
+       "agentAddress": "0x5e9ee1089755c3435139848e47e6635505d5a13a",
+       "agentName": "",
+       "nonce": 1765700000000,
+       "signatureChainId": "0x66eee",
+       "hyperliquidChain": "Testnet"
+      }
+     },
+     "signature": {
+      "r": "0x7d9491c41a726fe9c6eada6e9c7558051831f327680105ca8b15d902fe3ab9e7",
+      "s": "0x1caae651443d0d254468854823fbf0304ed50f3d2bbd9762cc395b107998f70c",
+      "v": 27
+     }
+    }
+   }
+  }
+ ]
+}
