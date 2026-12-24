@@ -1,4 +1,4 @@
-"""The fifth outside read of v1, its findings as tests. The read found nothing of its class with every trust-list
+"""The fifth round of checks on v1, its findings as tests. The round found nothing of its class with every trust-list
 assumption true (T1 to T12 in v1.py); each test here names the assumptions it needs broken.
 Each fix is cheap and can only make the end more cautious."""
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.test_v1_final_read import order, text
+from tests.test_v1_final_round import order, text
 from tests.test_v1_interrupts import call_of, is_cancel, is_entry, is_protect
 from tests.v1fake import FakeV1, Scenario
 
@@ -115,7 +115,7 @@ def test_a_status_not_known_as_terminal_counts_as_open(status):
 
 @pytest.mark.parametrize("sz", ["-1", "0.5"])
 def test_15_filled_with_any_size_but_zero_counts_as_open(sz):
-    """Needs T1 and T8 broken (the fifteenth read): the listing hides the resting entry and `orderStatus` names it
+    """Needs T1 and T8 broken (the fifteenth round): the listing hides the resting entry and `orderStatus` names it
     filled with a size that is not zero, here negative. Filled leaves no size, so the end does not believe it, and
     cancels the entry; a negative size used to pass as gone."""
 
@@ -157,7 +157,7 @@ def test_the_stop_after_a_failed_read_and_an_accepted_cancel_is_sent():
     assert any(is_protect(a) for a in fake.sent) and fake.covered(), text(r)
 
 
-# --- the sixth outside read --------------------------------------------------------------------------------------
+# --- the sixth round ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -211,7 +211,7 @@ def test_6_risk_when_every_read_fails_the_end_is_loud():
     assert not any(is_protect(a) for a in fake.sent), text(r)  # nothing sent on a size no read gave
 
 
-# --- the seventh outside read ------------------------------------------------------------------------------------
+# --- the seventh round -------------------------------------------------------------------------------------------
 
 
 def _part_fill_then(faults_after, **sc_kw):
@@ -247,7 +247,7 @@ def test_7_every_owed_read_is_taken():
     assert "(5 of 5)" in text(r) and v1.ALERT_UNSIZED in text(r), text(r)
 
 
-# --- the eighth outside read -------------------------------------------------------------------------------------
+# --- the eighth round --------------------------------------------------------------------------------------------
 
 
 def test_8_an_outage_over_the_first_fill_ends_loud_and_one_after_its_stop_leaves_nothing_bare():
@@ -280,7 +280,7 @@ def test_8_a_send_cut_between_its_nonce_and_its_post_is_sent_again_once_it_has_e
     )  # posted once: the cut send never reached the venue
 
 
-# --- the ninth outside read --------------------------------------------------------------------------------------
+# --- the ninth round ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("then", ["error", "interrupt_read"])
@@ -328,7 +328,7 @@ def test_9_a_lost_stop_with_no_wind_down_is_sent_again_when_the_end_reads_it_bar
     assert fake.covered(), text(r)
 
 
-# --- the tenth outside read --------------------------------------------------------------------------------------
+# --- the tenth round ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("second", ["lost_dropped", "interrupt_unposted", "garbled_late"])
@@ -346,7 +346,7 @@ def test_10_a_stop_lost_twice_is_sent_a_third_time(name, second):
     assert landed and r.code == v1.OK, text(r)
 
 
-# --- the eleventh outside read ------------------------------------------------------------------------------------
+# --- the eleventh round -------------------------------------------------------------------------------------------
 
 
 def _every(pick, fault, upto):
@@ -387,7 +387,7 @@ def test_11_a_cancel_lost_every_time_ends_loud():
     assert fake._entries() and r.code == v1.UNKNOWN and v1.ALERT_RESENT in text(r), text(r)
 
 
-# --- the twelfth outside read --------------------------------------------------------------------------------------
+# --- the twelfth round ---------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("fault", ["lost_dropped", "interrupt_unposted"])
@@ -432,7 +432,7 @@ def test_12_a_new_size_after_the_bound_still_gets_its_first_stop_or_an_alert():
     fake.send = send
     r = order(fake)
     held = abs(fake.pos)
-    # the first stop of the new size is sent, whatever the old size's resends spent (thirteenth read: the ALERT alone
+    # the first stop of the new size is sent, whatever the old size's resends spent (thirteenth round: the ALERT alone
     # does not pass this), and it covers
     assert held == 2 and fake.covered(), text(r)
     assert v1.ALERT_RESENT not in text(r), text(r)
@@ -511,7 +511,7 @@ def test_14_an_accepted_cancel_still_listed_is_waited_out_then_read_again(name, 
     waits out the cancel's expiry, then reads again, and that read shows the entry gone. A skipped wait ends with the
     cancel still able to land; a wait without the second read ends on the stale listing. The planted-bug table on
     found no test of this; the fake's own late cancel lands four calls on, inside the end's reads. The
-    fifteenth read showed the first version of this test asserted an end that T11 does not allow."""
+    fifteenth round showed the first version of this test asserted an end that T11 does not allow."""
     from tests import test_v1_sweep as sw
 
     sc, run, setup, _ = next(c for c in sw.CASES if c[0].name == name)
@@ -544,9 +544,9 @@ def test_14_an_accepted_cancel_still_listed_is_waited_out_then_read_again(name, 
 
 @pytest.mark.parametrize("prior", ["2.0001", "0.0001"])
 def test_16_a_stop_the_size_grid_refuses_says_alert_not_sent(prior):
-    """Needs T12 broken (the sixteenth read): the position is off the size grid, so no stop of its size can be built.
+    """Needs T12 broken (the sixteenth round): the position is off the size grid, so no stop of its size can be built.
     The design says 5 with ALERT_NOT_SENT; the refusal used to leave through the command's refusal end, with no ALERT."""
-    from tests.test_v1_final_read import protect
+    from tests.test_v1_final_round import protect
 
     fake = FakeV1(Scenario("protect_offgrid", prior=Decimal(prior)))
     r = protect(fake)
@@ -563,7 +563,7 @@ def test_16_a_stop_the_size_grid_refuses_does_not_skip_the_entrys_cancel():
     assert v1.ALERT_NOT_SENT in text(r), text(r)
 
 
-# --- the seventeenth outside read ---------------------------------------------------------------------------------
+# --- the seventeenth round ----------------------------------------------------------------------------------------
 
 ALO = dict(tif="Alo", limit_px=Decimal(349), watch=v1.Watch(every_s=5, max_minutes=1))
 
@@ -574,7 +574,7 @@ ALO = dict(tif="Alo", limit_px=Decimal(349), watch=v1.Watch(every_s=5, max_minut
     ids=["refused_inside_the_list", "off_grid_T12"],
 )
 def test_17_a_watch_whose_first_protect_fails_winds_down_at_once(prior, fault):
-    """Inside the list for a refusal (the seventeenth read): step 6's protect is refused, or cannot be built (T12),
+    """Inside the list for a refusal (the seventeenth round): step 6's protect is refused, or cannot be built (T12),
     with a prior position bare. The design: the command stays after step 6, but a protect step that does not end covered
     winds down at once and exits 5; the watch must not start and take a fill of the resting entry."""
     sc = Scenario("watch_prior_bare", prior=Decimal(prior), rest_fill_at={1: HALF})
@@ -587,7 +587,7 @@ def test_17_a_watch_whose_first_protect_fails_winds_down_at_once(prior, fault):
 
 
 def test_19_a_watch_whose_first_protect_is_lost_starts_only_on_a_covered_read():
-    """Inside the list (the eighteenth read): step 6's protect is sent and its answer lost, so protect() says sent and
+    """Inside the list (the eighteenth round): step 6's protect is sent and its answer lost, so protect() says sent and
     nothing shows it. The watch must start only on a read that shows cover; here the stop never lands, so after its
     expiry is waited out the command winds down: it takes at most the fill made during that wait and cancels."""
     sc = Scenario("watch_prior_bare", prior=Decimal(2), rest_fill_at={1: HALF, 2: HALF})
@@ -602,7 +602,7 @@ def test_19_a_watch_whose_first_protect_is_lost_starts_only_on_a_covered_read():
 
 
 def test_20_a_stop_lost_inside_the_watch_winds_down_before_the_next_poll():
-    """Inside the list (the nineteenth read): a poll's protect is sent and its answer lost. The watch must not sleep
+    """Inside the list (the nineteenth round): a poll's protect is sent and its answer lost. The watch must not sleep
     to its next poll on it: the read after it waits out its expiry, and a read that does not show it winds down at
     once, as a refusal of the same send does, taking no fill after that wait and cancelling the entry."""
     sc = Scenario("watch_fills", rest_fill_at={1: HALF, 3: HALF})
@@ -614,7 +614,7 @@ def test_20_a_stop_lost_inside_the_watch_winds_down_before_the_next_poll():
 
 
 def test_21_a_fill_made_while_the_stop_was_sent_is_covered_and_the_watch_goes_on():
-    """Inside the list (the nineteenth read): the entry fills more while the first protect is sent. A stop with a size
+    """Inside the list (the nineteenth round): the entry fills more while the first protect is sent. A stop with a size
     was too small for it, so the watch wound down; one of the whole position covers it, and nothing is sent again."""
     sc = Scenario("watch_prior_bare", prior=Decimal(2), rest_fill_at={1: HALF, 2: HALF})
     fake = FakeV1(sc, {call_of(sc, ALO, {}, is_protect) + 1: "fill_part"})
@@ -625,9 +625,9 @@ def test_21_a_fill_made_while_the_stop_was_sent_is_covered_and_the_watch_goes_on
 
 @pytest.mark.parametrize("report", ["open", "unread"])
 def test_18_an_entry_answered_err_that_status_reads_live_is_cancelled(report):
-    """Needs T1 and T7 broken (the seventeenth read): the whole action is answered `err` but was applied, and the
+    """Needs T1 and T7 broken (the seventeenth round): the whole action is answered `err` but was applied, and the
     listing hides the resting entry. The entry's orderStatus, read for the report, says open, or is not read (the
-    eighteenth read: unread counts as open, T1); the end must not skip its cancel because the action was refused."""
+    eighteenth round: unread counts as open, T1); the end must not skip its cancel because the action was refused."""
     sc = Scenario("ioc_rests_t7", ioc_fill=HALF, ioc_rests=True, drop_entry_always=True)
     faults = {call_of(sc, {}, {}, is_entry): "err_applied"}
     if report == "unread":

@@ -64,6 +64,8 @@ def test_round_sz_and_refusals():
 
 
 def test_single_shot_long_with_bracket_is_one_normal_tpsl_action():
+    nxt = cloids()
+    ids = [nxt() for _ in range(3)]
     action = od.single_shot(
         market(),
         is_buy=True,
@@ -78,13 +80,13 @@ def test_single_shot_long_with_bracket_is_one_normal_tpsl_action():
         "type": "order",
         "orders": [
             {"a": 110005, "b": True, "p": "186.25", "s": "2.5", "r": False, "t": {"limit": {"tif": "Gtc"}},
-             "c": "0x00000000000000aa0000000000000001"},
+             "c": ids[0]},
             {"a": 110005, "b": False, "p": "195", "s": "2.5", "r": True,
              "t": {"trigger": {"isMarket": True, "triggerPx": "195", "tpsl": "tp"}},
-             "c": "0x00000000000000aa0000000000000002"},
+             "c": ids[1]},
             {"a": 110005, "b": False, "p": "177", "s": "2.5", "r": True,
              "t": {"trigger": {"isMarket": True, "triggerPx": "178", "tpsl": "sl"}},
-             "c": "0x00000000000000aa0000000000000003"},
+             "c": ids[2]},
         ],
         "grouping": "normalTpsl",
         "builder": {"b": "0x8c967e73e7b15087c42a10d344cff4c96d877f1d", "f": 30},
@@ -282,3 +284,19 @@ def test_plans_reproduce_the_sdk_generated_actions_byte_for_byte():
     }  # fmt: skip
     for name, action in got.items():
         assert json.dumps(action) == json.dumps(fx[name]), name
+
+
+def test_client_ids_carry_no_pattern_a_stranger_could_search_for() -> None:
+    # The venue shows them beside every fill: a counter in clear would mark every order this tool sends.
+    firsts = [od.new_cloid_factory()() for _ in range(300)]
+    assert all(l1sign.check_cloid(c) for c in firsts) and len(set(firsts)) == 300
+    for place in range(2, 34):
+        assert len({c[place] for c in firsts}) == 16, f"character {place} takes too few values"
+    nxt = od.new_cloid_factory()
+    run = [nxt() for _ in range(300)]
+    assert len({c[:18] for c in run}) == 300 and len({c[18:] for c in run}) == 300
+
+
+def test_one_session_gives_the_same_ids_twice() -> None:
+    a, b = od.new_cloid_factory("00000000000000aa"), od.new_cloid_factory("00000000000000aa")
+    assert [a() for _ in range(5)] == [b() for _ in range(5)]

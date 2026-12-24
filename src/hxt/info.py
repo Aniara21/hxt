@@ -18,11 +18,13 @@ from typing import Any
 
 import httpx
 
+from hxt import __version__
+
 MAINNET_INFO = "https://api.hyperliquid.xyz/info"
 TESTNET_INFO = "https://api.hyperliquid-testnet.xyz/info"
 VENUE_LIMIT_PER_MINUTE = 1200
 LIGHT = frozenset({"l2Book", "allMids", "clearinghouseState", "orderStatus"})
-USER_AGENT = "hxt/0.0"
+USER_AGENT = f"hxt/{__version__}"
 
 
 class InfoStop(RuntimeError):

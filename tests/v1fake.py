@@ -30,7 +30,7 @@ The venue can also answer in ways it is trusted not to (T1 to T12 in v1.py): an 
 without its client id or under another one, a listing that drops the entry's row once or every time, and an
 `orderStatus` that answers unknownOid for an order that rests.
 
-The scenario can also make a cancelled parent's children linger in the listing, untriggered (the fourth read's
+The scenario can also make a cancelled parent's children linger in the listing, untriggered (the fourth round's
 finding 1); put the nonce ahead of the clock, which moves every expiry; set the kill switch or press Ctrl-C at a given
 poll.
 """

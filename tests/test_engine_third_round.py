@@ -1,4 +1,4 @@
-"""A third outside read (2026-12-17) of the engine found three defects (A, B, D) and one risk (C). These are its
+"""A third round of checks (2026-12-17) on the engine found three defects (A, B, D) and one risk (C). These are its
 tests, lettered as the read letters them; each failed on the engine that read and names the guarantee it holds."""
 
 from __future__ import annotations

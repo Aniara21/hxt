@@ -1,4 +1,4 @@
-"""A second outside read (2026-12-17) of the engine's fixes found four new defects (A to D), one risk (E) and tests
+"""A second round of checks (2026-12-17) on the engine's fixes found four new defects (A to D), one risk (E) and tests
 that a wrong engine would still pass (F). These are its tests, lettered as the read letters them. Every test here
 failed on the engine that read; each names the guarantee it holds."""
 

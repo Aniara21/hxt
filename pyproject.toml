@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "hxt"
-version = "0.1.3"
+version = "0.1.4"
 description = "Trade HIP-3 stock and commodity perpetuals on Hyperliquid from your terminal: session-aware, with stops that are checked."
 readme = "README.md"
 license = "MIT"
@@ -22,6 +22,7 @@ hxt = "hxt.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+build = ["hatchling==1.33.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hxt"]

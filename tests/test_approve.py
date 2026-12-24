@@ -11,7 +11,7 @@ import threading
 
 import httpx
 import pytest
-from tests.conftest import SDK_TEST_KEY
+from tests.conftest import FIXTURES, SDK_TEST_KEY, sign_typed
 from tests.test_cli import BUILDER, REGULAR, write_config
 
 from hxt import approve, cli, send
@@ -28,7 +28,7 @@ NONCE = 1_797_346_800_000
 
 def signed(typed, key=SDK_TEST_KEY):
     """What `eth_signTypedData_v4` answers: 65 bytes in hex, r then s then v."""
-    s = u._sign_for_tests(key, typed)
+    s = sign_typed(key, typed)
     return "0x" + f"{int(s['r'], 16):064x}{int(s['s'], 16):064x}{s['v']:02x}"
 
 
@@ -326,24 +326,28 @@ def test_ctrl_c_while_waiting_says_what_was_sent(tmp_path):
     assert "nothing was sent" in lines[-1]
 
 
-def _typed(primary=u.APPROVE_BUILDER_FEE):
-    if primary == u.APPROVE_BUILDER_FEE:
-        return u.typed_data(primary, u.approve_builder_fee_message(BUILDER, 10, NONCE, is_mainnet=True))
-    return u.typed_data(primary, u.approve_agent_message(BUILDER, "tool", NONCE, is_mainnet=True)[0])
+def _typed():
+    message = u.approve_builder_fee_message(BUILDER, 10, NONCE, is_mainnet=True)
+    return u.typed_data(u.APPROVE_BUILDER_FEE, message)
+
+
+def _agent_approval():
+    """The SDK's own `ApproveAgent` typed data and signature, by the account of these tests."""
+    vectors = json.loads((FIXTURES / "sdk_generated_8d8e554f.json").read_text())["vectors"]
+    v = next(v for v in vectors if v["name"] == "approve_agent_named")["by_network"]["mainnet"]
+    return v["typed_data"], v["signature"]
 
 
 def test_the_poster_sends_nothing_but_a_builder_approval():
     posts = []
     transport = httpx.MockTransport(lambda r: posts.append(r) or httpx.Response(200, json={}))
-    agent = _typed(u.APPROVE_AGENT)
+    agent, signature = _agent_approval()
     with pytest.raises(SignRefused, match="builder"):
-        send.post_builder_approval(
-            agent, u._sign_for_tests(SDK_TEST_KEY, agent), ME, mainnet=True, transport=transport
-        )
+        send.post_builder_approval(agent, signature, ME, mainnet=True, transport=transport)
     typed = _typed()
     with pytest.raises(SignRefused, match="Mainnet"):  # a mainnet approval never goes to the test network
         send.post_builder_approval(
-            typed, u._sign_for_tests(SDK_TEST_KEY, typed), ME, mainnet=False, transport=transport
+            typed, sign_typed(SDK_TEST_KEY, typed), ME, mainnet=False, transport=transport
         )
     assert posts == []
 
@@ -355,7 +359,7 @@ def test_an_answer_of_another_shape_is_unknown(answer):
     typed = _typed()
     with pytest.raises(ex.TransportUnknown):
         send.post_builder_approval(
-            typed, u._sign_for_tests(SDK_TEST_KEY, typed), ME, mainnet=True,
+            typed, sign_typed(SDK_TEST_KEY, typed), ME, mainnet=True,
             transport=httpx.MockTransport(lambda r: httpx.Response(200, json=answer)),
         )  # fmt: skip
 

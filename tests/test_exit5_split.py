@@ -8,7 +8,7 @@ apart. They now carry different codes: UNPROTECTED stays 5, and "covered but wou
 The seam is v1's end(): the final read decides. A wind-down told "if this ends covered it is a degraded outcome"
 returns 7 when the end is covered and 5 when it is bare. The split is v1 only. The pegged engine (experimental) is
 left cautious at HELD_ALERT (5) for the analogous case: it would classify 7 from its ledger, not a live venue read
-of the kept legs, so a 7 there could be a false "protected" (an outside review).
+of the kept legs, so a 7 there could be a false "protected".
 """
 
 from __future__ import annotations

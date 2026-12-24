@@ -131,15 +131,18 @@ def test_published_trigger_order() -> None:
     )
 
 
-def test_published_schedule_cancel_through_the_checked_signer() -> None:
-    a = s.schedule_cancel_action(None)
-    m = s.sign_l1_action(SDK_TEST_KEY, a, 0, is_mainnet=True)
+def test_the_venues_published_schedule_cancel_vector_still_checks_the_hash() -> None:
+    """hxt does not send this action; its published signature checks the hash and the signature on a second shape."""
+    a = {"type": "scheduleCancel"}
+    with pytest.raises(SignRefused, match="not signed"):
+        s.sign_l1_action(SDK_TEST_KEY, a, 0, is_mainnet=True)
+    m = s._sign_unchecked(SDK_TEST_KEY, a, 0, is_mainnet=True)
     assert _rsv(m) == (
         "0x6cdfb286702f5917e76cd9b3b8bf678fcc49aec194c02a73e6d4f16891195df9",
         "0x6557ac307fa05d25b8d61f21fb8a938e703b3d9bf575f6717ba21ec61261b2a0",
         27,
     )
-    assert s.sign_l1_action(SDK_TEST_KEY, a, 0, is_mainnet=False)["r"] == (
+    assert s._sign_unchecked(SDK_TEST_KEY, a, 0, is_mainnet=False)["r"] == (
         "0xc75bb195c3f6a4e06b7d395acc20bbb224f6d23ccff7c6a26d327304e6efaeed"
     )
 
@@ -339,10 +342,9 @@ def _ok_order(**over):
         ({"type": "cancel", "cancels": []}, "1..40"),
         ({"type": "cancel", "cancels": [{"a": 110005, "o": 5}], "f": True}, "keys"),
         ({"type": "cancelByCloid", "cancels": [{"asset": 110005, "cloid": "0xZZ"}]}, "cloid"),
-        ({"type": "scheduleCancel", "time": -5}, "millisecond"),
-        ({"type": "updateLeverage", "asset": 110005, "isCross": True, "leverage": 2}, "isolated"),
-        ({"type": "updateLeverage", "asset": 110005, "isCross": False, "leverage": 51}, "1..50"),
-        ({"type": "updateLeverage", "asset": 110005, "isCross": False, "leverage": 0}, "1..50"),
+        ({"type": "scheduleCancel"}, "not signed"),
+        ({"type": "scheduleCancel", "time": 5}, "not signed"),
+        ({"type": "updateLeverage", "asset": 110005, "isCross": False, "leverage": 2}, "not signed"),
         ("order", "not an object"),
     ],
 )

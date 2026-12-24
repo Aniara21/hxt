@@ -154,11 +154,11 @@ def check(
     if mark_gap > limits.max_mark_gap_bps:
         raise GuardRefused(
             f"{market.coin}: mark {market.mark_px} is {mark_gap:.1f} bp from the oracle {market.oracle_px}; "
-            f"the limit is {limits.max_mark_gap_bps} bp"
+            f"the most allowed is {limits.max_mark_gap_bps} bp (max_mark_gap_bps)"
         )
     if limit_gap > limits.max_limit_gap_bps:
         raise GuardRefused(
             f"{market.coin}: limit {intent.limit_px} is {limit_gap:.1f} bp from the oracle {market.oracle_px}; "
-            f"the limit is {limits.max_limit_gap_bps} bp"
+            f"the most allowed is {limits.max_limit_gap_bps} bp (max_limit_gap_bps)"
         )
     return Decision(reduce_only=False, mark_gap_bps=mark_gap, limit_gap_bps=limit_gap, phase=phase)

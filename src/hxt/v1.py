@@ -7,7 +7,7 @@ The design is README's "Every position under a live stop":
 - the watch is a loop of such steps.
 
 Exit codes: 0 every position covered and nothing can still land; 2 refused; 5 UNPROTECTED (a position has no live
-stop over all of it); 6 UNKNOWN; 7 COVERED_WOUND_DOWN (`--watch` only: a protect step did not end covered, so the
+whole-position stop); 6 UNKNOWN; 7 COVERED_WOUND_DOWN (`--watch` only: a protect step did not end covered, so the
 watch could not run, and the command wound down with a stop still resting on the whole position; the rest of the
 order was cancelled, so the end differs from the request and wants a look, though the position is protected). The
 final read decides 5 vs 7: the same wind-down ends 5 if it leaves the position bare, 7 if a stop rests. `close` ends 0
@@ -232,6 +232,15 @@ class Book:
     def covered(self) -> bool:
         return self.position == 0 or self.cover is not None
 
+    @property
+    def fixed_stops(self) -> list[OpenOrder]:
+        """Live closing stops with a size of their own: shown when nothing covers the position, never counted."""
+        return [
+            o for o in self.orders
+            if o.is_trigger and o.order_type in STOP_TYPES and o.reduce_only and o.is_buy == (self.position < 0)
+            and o.sz > 0 and not o.dormant
+        ]  # fmt: skip
+
     def cloids(self) -> set[str | None]:
         return {o.cloid for o in self.orders}
 
@@ -245,6 +254,11 @@ class Book:
                 if c
                 else f"UNPROTECTED: position {self.position} has no live stop of the whole position"
             )
+            if c is None:
+                out += [
+                    f"  not counted: the stop of a fixed size {o.sz}, oid {o.oid}: it does not follow the position"
+                    for o in self.fixed_stops
+                ]
         return out
 
 
@@ -427,7 +441,7 @@ class _Run:
                     self.live_ids.add(c)
             except (*READ_ERRORS, ValueError) as exc:
                 self.out(f"  {c}: not read ({type(exc).__name__})")
-                self.live_ids.add(c)  # unread counts as open (T1; the eighteenth read)
+                self.live_ids.add(c)  # unread counts as open (T1; the eighteenth round)
 
     def protect(
         self,
@@ -658,6 +672,16 @@ def protect(v: Venue, coin: str, *, sl: od.Trigger, tp: od.Trigger | None, cloid
     return _command(body, v, coin)
 
 
+def other_side(position: Decimal, *, is_buy: bool) -> str | None:
+    """Why an entry against the held side is refused, or None. `cmd_order` asks it before a dry run, `order` before a send."""
+    if not position or (position > 0) == is_buy:
+        return None
+    return (
+        f"position {position} is on the other side: this order would reduce or flip it, and its stop would "
+        "sit on the wrong side"
+    )
+
+
 def order(
     v: Venue,
     coin: str,
@@ -684,11 +708,8 @@ def order(
         market = v.market(coin)
         run.check_clock()
         b = run.book()
-        if b.position and (b.position > 0) != is_buy:
-            raise _Refused(
-                f"position {b.position} is on the other side: this order would reduce or flip it, and its stop would "
-                "sit on the wrong side"
-            )
+        if why := other_side(b.position, is_buy=is_buy):
+            raise _Refused(why)
         action = od.single_shot(
             market, is_buy=is_buy, size=size, limit_px=limit_px, tif=tif, bracket=od.Bracket(tp=tp, sl=sl),
             builder=builder, cloid=cloid,
@@ -777,7 +798,7 @@ def _after_entry(
         b = run.book()
     covered = b.covered or run.protect(market, b, sl, tp, cloid, tried)
     if watch is not None and code == OK:
-        # protect() says sent, not covered: a lost answer is waited out before the watch starts (the eighteenth read)
+        # protect() says sent, not covered: a lost answer is waited out before the watch starts (the eighteenth round)
         if covered and not b.covered:
             covered = run.book().covered
         if covered:
@@ -797,7 +818,7 @@ def _after_entry(
     # orderStatus (T1, T2) unless the whole action was refused. An answer "filled" in full or rejected is asked too:
     # an entry it misreports would rest unlisted (T3)
     # a refused action's entry whose orderStatus, read for the report, can still fill is asked again and cancelled:
-    # the refusal does not prove nothing was applied (T7 false; the seventeenth read)
+    # the refusal does not prove nothing was applied (T7 false; the seventeenth round)
     run.entry_done = refused and entry_id not in run.live_ids
     if run.rests(b) or (not run.entry_done and _open_by_status(run, entry_id)):
         return _wind_down(run, market, entry_id, sl, tp, cloid, tried, "the entry still rests", code)
@@ -976,7 +997,7 @@ def _watch(run: _Run, market, watch: Watch, entry_id: str, sl, tp, cloid, tried:
                     break
                 tried.add(b.position)
                 # sent is not shown: the read after it waits out a lost or unlisted answer, and one that still shows
-                # the position bare winds down now, as a refusal does, not after another poll (the nineteenth read)
+                # the position bare winds down now, as a refusal does, not after another poll (the nineteenth round)
                 try:
                     shown = run.book().covered
                 except (*READ_ERRORS, Unknown):

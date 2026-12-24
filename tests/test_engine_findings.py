@@ -1,5 +1,5 @@
-"""An outside review of the order-working engine (2026-12-17) found fourteen defects or risks; these are its tests,
-one or more per finding, numbered as the review numbers them. Every test here failed on the engine the review read;
+"""A round of checks on the order-working engine (2026-12-17) found fourteen defects or risks; these are its tests,
+one or more per finding, numbered as they were found. Every test here failed on the engine as it was then;
 each names the guarantee it holds."""
 
 from __future__ import annotations
@@ -290,7 +290,7 @@ def test_7_a_stop_after_a_fill_brackets_the_position_and_says_so(error):
 def test_7_through_the_real_sender_a_halted_market_still_gets_its_bracket(tmp_path):
     """A status stop whose asset id stays good (a deployer's halt) still brackets the position through the real
     sender. A stop that puts the asset id itself in doubt (the market left its universe, or its slot moved) sends
-    nothing more on it: see the second read's finding E (test_engine_second_read.py)."""
+    nothing more on it: see the second round's finding E (test_engine_second_round.py)."""
     import copy
 
     from hxt.status import StatusWatch

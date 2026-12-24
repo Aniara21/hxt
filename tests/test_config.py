@@ -96,6 +96,14 @@ def test_disclosure_names_the_fee_and_the_address():
     text = cf.disclosure(c.builder)
     assert BUILDER in text and "1 bp" in text and "0.01 %" in text and "approved" in text
     assert "none" in cf.disclosure(None)
+    carries, rest = text.split("The whole-position stop and take-profit")
+    assert (
+        "entries" in carries
+        and "hxt close once it is approved" in carries
+        and "every order of hxt peg" in carries
+    )
+    free = rest.split(".")[0]  # the pair v1 adds has no builder field
+    assert "hxt order, protect and cancel" in free and "no fee" in free and "peg" not in free
     assert "10 bp (0.1 %" in cf.disclosure(cf.parse(doc(builder__fee_tenths_bp=100)).builder)
 
 

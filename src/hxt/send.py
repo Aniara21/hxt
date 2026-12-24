@@ -46,7 +46,7 @@ from hxt.wire import SignRefused
 
 MAINNET_EXCHANGE = "https://api.hyperliquid.xyz/exchange"
 TESTNET_EXCHANGE = "https://api.hyperliquid-testnet.xyz/exchange"
-SENDABLE = frozenset({"order", "cancel", "cancelByCloid", "scheduleCancel", "updateLeverage"})
+SENDABLE = frozenset({"order", "cancel", "cancelByCloid"})
 #: Seconds between `perpDexs` re-reads before new exposure (20 weight each: at most 40 a minute).
 DEX_CHECK_S = 30.0
 

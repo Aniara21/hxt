@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.test_v1_final_read import WATCH, order, text
+from tests.test_v1_final_round import WATCH, order, text
 from tests.v1fake import FakeV1, Scenario
 
 from hxt import v1

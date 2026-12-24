@@ -1,4 +1,4 @@
-"""The fourth outside read of v1, its findings as tests. Each names the
+"""The fourth round of checks on v1, its findings as tests. Each names the
 trust-list assumption it needs broken (T1 to T12 in v1.py), or "inside the list"."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.test_v1_final_read import SL, order, text
+from tests.test_v1_final_round import SL, order, text
 from tests.test_v1_interrupts import call_of, is_cancel, is_entry, is_protect
 from tests.v1fake import FakeV1, Scenario
 

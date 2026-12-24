@@ -15,9 +15,9 @@ and the schema check refuses any other order: a dict with the same content in an
   (asset ids 110000 and up, below the outcome range at 100,000,000), grouped `na`, `normalTpsl` or `positionTpsl`,
   with an optional builder fee `{"b": address, "f": tenths of a basis point}` of at most `MAX_BUILDER_FEE`.
   A trigger order is always reduce-only: in this tool a trigger is only ever a bracket.
-- `cancel`, `cancelByCloid`, `scheduleCancel` (the venue's dead-man switch) and `updateLeverage` (isolated only).
+- `cancel` and `cancelByCloid`, on the same assets.
 
-Everything else is refused: transfers, withdrawals, vault or sub-account actions, `modify` and `batchModify` (they
+Everything else is refused: transfers, withdrawals, leverage, vault or sub-account actions, `modify` and `batchModify` (they
 carry no builder field), TWAP (no builder field), approvals (a different scheme, signed only by the account's main
 wallet: see `usersign`), and any key this schema does not name, sub-builder shares included.
 """
@@ -40,7 +40,6 @@ OUTCOME_ASSET_MIN = 100_000_000
 #: The venue's ceiling on a perp builder fee: 0.1 %, i.e. 100 tenths of a basis point.
 MAX_BUILDER_FEE = 100
 MAX_ORDERS = 40  # one action stays at the venue's minimum weight (1 + floor(n / 40))
-MAX_LEVERAGE = 50
 TIFS = ("Alo", "Gtc", "Ioc")
 GROUPINGS = ("na", "normalTpsl", "positionTpsl")
 WHOLE = "0"  # the size of a TP/SL of the whole position
@@ -152,21 +151,6 @@ def cancel_action(cancels: Sequence[tuple[int, int]]) -> dict[str, Any]:
 
 def cancel_by_cloid_action(cancels: Sequence[tuple[int, str]]) -> dict[str, Any]:
     action = {"type": "cancelByCloid", "cancels": [{"asset": a, "cloid": c} for a, c in cancels]}
-    check_action(action)
-    return action
-
-
-def schedule_cancel_action(time_ms: int | None) -> dict[str, Any]:
-    """The venue's dead-man switch: cancel every open order at `time_ms`; None removes it."""
-    action: dict[str, Any] = {"type": "scheduleCancel"}
-    if time_ms is not None:
-        action["time"] = time_ms
-    check_action(action)
-    return action
-
-
-def update_leverage_action(asset: int, leverage: int) -> dict[str, Any]:
-    action = {"type": "updateLeverage", "asset": asset, "isCross": False, "leverage": leverage}
     check_action(action)
     return action
 
@@ -335,19 +319,6 @@ def check_action(action: Any) -> None:
             _keys(c, ("asset", "cloid"), "cancelByCloid")
             check_hip3_asset(c["asset"])
             check_cloid(c["cloid"])
-    elif kind == "scheduleCancel":
-        if list(action.keys()) not in (["type"], ["type", "time"]):
-            raise SignRefused("scheduleCancel: exactly type, and an optional time")
-        if "time" in action and not is_index(action["time"]):
-            raise SignRefused("scheduleCancel: time must be a millisecond timestamp")
-    elif kind == "updateLeverage":
-        _keys(action, ("type", "asset", "isCross", "leverage"), "updateLeverage")
-        check_hip3_asset(action["asset"])
-        if action["isCross"] is not False:
-            raise SignRefused("updateLeverage: isolated margin only")
-        lev = action["leverage"]
-        if not is_index(lev) or not 1 <= lev <= MAX_LEVERAGE:
-            raise SignRefused(f"updateLeverage: leverage {lev!r} outside 1..{MAX_LEVERAGE}")
     else:
         raise SignRefused(f"action type {kind!r} is not signed by this tool")
 

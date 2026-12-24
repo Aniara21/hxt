@@ -500,7 +500,7 @@ def test_hold_applies_to_the_part_above_an_older_bracket_and_says_so():
     assert "covers only 1" in e.alerts[-1] and "hold and alert" in e.alerts[-1]
 
 
-# --- a fill that lands while the entry is cancelled on the way out (the second read, items 1 and 2) -----
+# --- a fill that lands while the entry is cancelled on the way out (the second round, items 1 and 2) -----
 
 LATE = "Order was never placed, already canceled, or filled."
 

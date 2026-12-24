@@ -1,4 +1,4 @@
-"""The third outside read of v1, its findings beyond L1 and L2, as tests:
+"""The third round of checks on v1, its findings beyond L1 and L2, as tests:
 2a. one listing that drops the entry's row: the watch takes it as filled and ends without cancelling it;
 2b. a listing that shows the entry without its client id: the client-id check misses it, so the end can be 0;
 3b. Ctrl-C before a stop's nonce marks its position as tried: the wind-down never protects it;
@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.test_v1_final_read import nth_send, order, protect, text
+from tests.test_v1_final_round import nth_send, order, protect, text
 from tests.test_v1_interrupts import ALO, call_of, is_cancel, is_entry, is_protect, wound_down
 from tests.v1fake import FakeV1, Scenario
 

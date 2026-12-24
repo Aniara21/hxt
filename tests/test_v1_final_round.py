@@ -1,4 +1,4 @@
-"""The final outside read of v1, its findings restated here:
+"""The final round of checks on v1, its findings restated here:
 A1. an order without --watch exits 0 while its entry still rests (an IOC the venue answers as resting);
 A2. an entry answered "waitingForFill", whose action has not landed yet, is taken as final;
 B.  an HTTP 200 body that is not an object is not waited out;
@@ -76,7 +76,7 @@ def test_a2_b_an_entry_answer_that_is_not_definite_is_waited_out(fault):
     assert fake.now > fake.expiries[0] + v1.SKEW_MS  # the read that decides came after the expiry
     fake.after_exit()
     # the fake lands it four calls on only if unexpired: after the wait it never lands, and nothing is held. orderStatus
-    # unknownOid no longer proves that at the end (the fifth read): 6, saying why
+    # unknownOid no longer proves that at the end (the fifth round): 6, saying why
     assert fake.pending == [] and fake.pos == 0 and "the book shows nothing from it" in text(r)
     assert r.code == v1.UNKNOWN and "the venue does not know it" in text(r)
 
@@ -110,7 +110,7 @@ def test_c_ctrl_c_during_the_watchs_expiry_wait_ends_the_watch():
     )
     r = run(fake)
     assert "interrupted" in text(r) and not fake._entries() and fake.covered()
-    # sleep 1 is a poll, 2 the expiry wait right after the protect (interrupted; the nineteenth read put it before
+    # sleep 1 is a poll, 2 the expiry wait right after the protect (interrupted; the nineteenth round put it before
     # the next poll), 3 its rest: no poll after it
     assert fake.sleeps == 3 and fake.sent[-1]["type"] == "cancelByCloid"
 
@@ -136,7 +136,7 @@ def test_d_a_refusal_before_the_nonce_is_not_a_send():
         r.code == v1.UNPROTECTED
         and fake.sent == []
         and "refused before sending" in text(r)
-        and v1.ALERT_NOT_SENT in text(r)  # the third read: a stop never sent is not one the venue refused
+        and v1.ALERT_NOT_SENT in text(r)  # the third round: a stop never sent is not one the venue refused
     )
 
 

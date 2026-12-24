@@ -16,6 +16,14 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "hxt"
 SDK_TEST_KEY = "0x0123456789012345678901234567890123456789012345678901234567890123"
 
 
+def sign_typed(private_key: str, typed: dict) -> dict:
+    """Sign typed data as a wallet does. The package itself has no function that signs an approval."""
+    from hxt._eth import Account, encode_typed_data, to_hex
+
+    signed = Account.sign_message(encode_typed_data(full_message=dict(typed)), private_key)
+    return {"r": to_hex(signed.r), "s": to_hex(signed.s), "v": signed.v}
+
+
 def _loopback(address) -> bool:
     host = address[0] if isinstance(address, tuple) else address
     if host in ("localhost",):

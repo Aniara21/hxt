@@ -8,6 +8,7 @@ import json
 import select
 import subprocess
 import sys
+import tomllib
 from datetime import UTC, datetime
 from decimal import Decimal as D
 from pathlib import Path
@@ -17,7 +18,8 @@ import pytest
 from tests.conftest import SDK_TEST_KEY
 from tests.test_request_budget import SNAP, Clock, World
 
-from hxt import cli
+import hxt
+from hxt import cli, info
 
 ACCOUNT = "0x" + "3" * 40
 BUILDER = "0x8c967e73e7b15087c42a10d344cff4c96d877f1d"
@@ -97,6 +99,8 @@ def test_an_order_is_dry_by_default_and_sends_nothing(tmp_path):
 def test_live_needs_both_the_config_and_the_flag(tmp_path):
     code, lines, world = run(tmp_path, ["order", "--config", str(write_config(tmp_path)), *ORDER, "--live"])
     assert code == 0 and any("running dry" in x for x in lines) and world.exchange_log == []
+    said = [x for x in lines if "a stop of the whole position" in x]  # sent after the fill, so say it here
+    assert len(said) == 1 and "After a full fill" in said[0] and "either can close" not in said[0]
     code, lines, world = run(
         tmp_path, ["order", "--config", str(write_config(tmp_path, live=True)), *ORDER, "--live"]
     )
@@ -303,3 +307,70 @@ def test_each_line_leaves_at_once_even_through_a_pipe(tmp_path):
     finally:
         p.kill()
         p.communicate()
+
+
+def test_the_version_is_printed_without_a_configuration(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--version"])
+    assert exc.value.code == 0 and capsys.readouterr().out.strip() == f"hxt {hxt.__version__}"
+
+
+def test_the_package_and_the_project_file_agree_on_the_version():
+    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    assert project["project"]["version"] == hxt.__version__
+
+
+def test_a_dry_run_refuses_an_order_against_the_held_side_as_a_live_one_does(tmp_path):
+    sell = ["--coin", "xyz:TSLA", "--sell", "--size", "2", "--limit", "353.70", "--sl", "360"]
+    for live in (False, True):
+        world = World(Clock())
+        world.pos = D(1)
+        argv = [
+            "order",
+            "--config",
+            str(write_config(tmp_path, live=live)),
+            *sell,
+            *(["--live"] if live else []),
+        ]
+        code, lines, world = run(tmp_path, argv, world=world)
+        # live also reads the position back and finds it without a stop: 5, UNPROTECTED
+        assert code == (5 if live else cli.REFUSED_EXIT) and world.exchange_log == []
+        said = next(x for x in lines if x.startswith("REFUSED, nothing sent:"))
+        assert "position 1" in said and "is on the other side" in said
+        assert not any(x.startswith("action:") for x in lines) or live
+
+
+def test_a_mistyped_dex_is_a_refusal_that_says_what_to_type(tmp_path):
+    cfg = str(write_config(tmp_path))
+    wrong = [a.replace("xyz:", "abc:") for a in ORDER]
+    for argv in (["order", "--config", cfg, *wrong], ["markets", "--config", cfg, "--dex", "XYZ"]):
+        code, lines, world = run(tmp_path, argv)
+        assert code == cli.REFUSED_EXIT and world.exchange_log == []
+        assert lines[-1].startswith("REFUSED, nothing sent: Hyperliquid lists no dex named ")
+        assert "case sensitive" in lines[-1]
+
+
+def test_the_help_matches_what_the_commands_do(capsys):
+    def shown(*argv):
+        with pytest.raises(SystemExit):
+            cli.main([*argv, "--help"])
+        return " ".join(capsys.readouterr().out.split())
+
+    top = shown()
+    assert "approve-builder is separate: it sends the approval you sign" in top and "**" not in top
+    order, peg = shown("order"), shown("peg")
+    assert "--no-bracket" not in order + peg
+    assert "stop-loss, required: TRIGGER (a market stop) or TRIGGER:LIMIT" in order
+    assert "stop-loss, required: TRIGGER:LIMIT" in peg
+    assert "with --sl, protect what an entry filled; then cancel it" in top
+
+
+def test_no_bracket_is_refused_even_with_a_stop(tmp_path):
+    code, lines, world = run(
+        tmp_path, ["order", "--config", str(write_config(tmp_path)), *ORDER, "--no-bracket"]
+    )
+    assert code == cli.REFUSED_EXIT and "--no-bracket" in lines[-1] and world.exchange_log == []
+
+
+def test_requests_name_the_version_that_sends_them():
+    assert f"hxt/{hxt.__version__}" == info.USER_AGENT

@@ -95,8 +95,10 @@ def disclosure(builder: Builder | None) -> str:
     pct = Decimal(builder.fee_tenths_bp) / Decimal(1000)
     return (
         f"Builder fee: {Decimal(builder.fee_tenths_bp) / 10} bp ({pct.normalize():f} % of notional) to "
-        f"{builder.address}, added to every order this tool sends. The venue charges it only after your account "
-        "has approved this builder and rate. You can change or remove it in the [builder] table."
+        f"{builder.address}, on entries, the take-profit and stop attached to them, hxt close once it is "
+        "approved, and every order of hxt peg. The whole-position stop and take-profit that hxt order, protect and cancel add carry no fee. The "
+        "venue charges it only after your account has approved this builder and rate. You can change or remove it in the "
+        "[builder] table."
     )
 
 

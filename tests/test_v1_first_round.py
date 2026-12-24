@@ -1,4 +1,4 @@
-"""The outside read of v1, its findings restated here:
+"""The first round of checks on v1, its findings restated here:
 1. a normalTpsl child, still listed and untriggered after its parent has gone, counted as cover;
 2. a 200 answer of unknown shape was not waited out as lost, and the expiry was computed from the clock, not the nonce;
 3. the watch's wind-down exited 0 with the remainder still live, and Ctrl-C during the expiry wait escaped;

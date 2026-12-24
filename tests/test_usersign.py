@@ -1,13 +1,11 @@
-"""The two approvals are prepared exactly as the venue's SDK builds them, and the scheme is pinned on the SDK's
+"""The builder-fee approval is prepared exactly as the venue's SDK builds them, and the scheme is pinned on the SDK's
 published user-signed vectors.
 
 - **published** in the SDK's `tests/signing_test.py` at 8d8e554f: `usdSend` and `withdraw3` (testnet). This tool
-  never prepares either; they pin the user-signed domain and encoding that the approvals share.
+  never prepares either; they pin the user-signed domain and encoding that the approval shares.
 - **SDK-generated at 8d8e554f** (`fixtures/sdk_generated_8d8e554f.json`): `ApproveBuilderFee` (3 bp and the docs'
-  example rate) and `ApproveAgent` (named and unnamed), each message rebuilt with this package and compared key for
-  key, in order, with its typed data and signature.
-
-No approval prepared here has ever been accepted by the venue.
+  example rate), each message rebuilt with this package and compared key for key, in order, with its typed data and
+  signature. The fixture's two `ApproveAgent` vectors are here to be refused: hxt does not prepare that approval.
 """
 
 from __future__ import annotations
@@ -18,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import FIXTURES, SDK_TEST_KEY
+from conftest import FIXTURES, SDK_TEST_KEY, sign_typed
 from hxt import usersign as u
 from hxt._eth import Account
 from hxt.wire import SignRefused
@@ -61,7 +59,7 @@ def _published_typed(primary):
 
 
 def test_published_usd_send_pins_the_user_signed_scheme() -> None:
-    sig = u._sign_for_tests(SDK_TEST_KEY, _published_typed("HyperliquidTransaction:UsdSend"))
+    sig = sign_typed(SDK_TEST_KEY, _published_typed("HyperliquidTransaction:UsdSend"))
     assert (sig["r"], sig["s"], sig["v"]) == (
         "0x637b37dd731507cdd24f46532ca8ba6eec616952c56218baeff04144e4a77073",
         "0x11a6a24900e6e314136d2592e2f8d502cd89b7c15b198e1bee043c9589f9fad7",
@@ -70,7 +68,7 @@ def test_published_usd_send_pins_the_user_signed_scheme() -> None:
 
 
 def test_published_withdraw_pins_the_user_signed_scheme() -> None:
-    sig = u._sign_for_tests(SDK_TEST_KEY, _published_typed("HyperliquidTransaction:Withdraw"))
+    sig = sign_typed(SDK_TEST_KEY, _published_typed("HyperliquidTransaction:Withdraw"))
     assert (sig["r"], sig["s"], sig["v"]) == (
         "0x8363524c799e90ce9bc41022f7c39b4e9bdba786e5f9c72b20e43e1462c37cf9",
         "0x58b1411a775938b83e29182e8ef74975f9054c8e97ebf5ec2dc8d51bfc893881",
@@ -79,28 +77,13 @@ def test_published_withdraw_pins_the_user_signed_scheme() -> None:
 
 
 def _rebuilt(name, mainnet):
-    if name == "approve_builder_fee_3bp":
-        return (
-            u.APPROVE_BUILDER_FEE,
-            u.approve_builder_fee_message(BUILDER, 30, NONCE, is_mainnet=mainnet),
-            None,
-        )
-    if name == "approve_builder_fee_doc_example":
-        return (
-            u.APPROVE_BUILDER_FEE,
-            u.approve_builder_fee_message(BUILDER, 1, NONCE, is_mainnet=mainnet),
-            None,
-        )
-    if name == "approve_agent_named":
-        signed, posted = u.approve_agent_message(AGENT, "tool", NONCE, is_mainnet=mainnet)
-        return u.APPROVE_AGENT, signed, posted
-    if name == "approve_agent_unnamed":
-        signed, posted = u.approve_agent_message(AGENT, None, NONCE, is_mainnet=mainnet)
-        return u.APPROVE_AGENT, signed, posted
-    raise KeyError(name)
+    fee = {"approve_builder_fee_3bp": 30, "approve_builder_fee_doc_example": 1}[name]
+    return u.approve_builder_fee_message(BUILDER, fee, NONCE, is_mainnet=mainnet)
 
 
 USER_NAMES = [v["name"] for v in SDK["vectors"] if v["kind"] == "user_signed"]
+FEE_NAMES = [n for n in USER_NAMES if "builder_fee" in n]
+AGENT_NAMES = [n for n in USER_NAMES if "agent" in n]
 
 
 def test_every_user_signed_vector_is_covered() -> None:
@@ -114,31 +97,38 @@ def test_every_user_signed_vector_is_covered() -> None:
     )
 
 
-@pytest.mark.parametrize("name", USER_NAMES)
+@pytest.mark.parametrize("name", FEE_NAMES)
 @pytest.mark.parametrize("net", ["mainnet", "testnet"])
 def test_sdk_generated_approval(name, net) -> None:
     want = VEC[name]["by_network"][net]
-    primary, message, posted = _rebuilt(name, net == "mainnet")
+    primary, message = u.APPROVE_BUILDER_FEE, _rebuilt(name, net == "mainnet")
     assert VEC[name]["primary_type"] == primary
     assert json.dumps(message) == json.dumps(want["signed_message"])  # keys and their order
     typed = u.typed_data(primary, message)
     assert json.dumps(typed) == json.dumps(want["typed_data"])
-    sig = u._sign_for_tests(SDK_TEST_KEY, typed)
+    sig = sign_typed(SDK_TEST_KEY, typed)
     assert sig == want["signature"]
     assert u.recover(typed, sig) == ME
     u.check_signed(typed, sig, ME.lower())
-    if posted is not None:
-        if name == "approve_agent_unnamed":
-            assert "agentName" not in posted and message["agentName"] == ""
-        else:
-            assert posted == message
+
+
+@pytest.mark.parametrize("name", AGENT_NAMES)
+@pytest.mark.parametrize("net", ["mainnet", "testnet"])
+def test_an_agent_approval_is_refused_even_when_the_account_signed_it(name, net) -> None:
+    want = VEC[name]["by_network"][net]
+    typed = want["typed_data"]
+    assert u.recover(typed, want["signature"]) == ME  # a real signature of the account...
+    with pytest.raises(SignRefused, match="not the approval"):
+        u.check_signed(typed, want["signature"], ME.lower())  # ...and still refused
+    with pytest.raises(SignRefused, match="not the approval"):
+        u.typed_data(VEC[name]["primary_type"], want["signed_message"])
 
 
 def test_a_signature_from_another_wallet_is_refused_before_posting() -> None:
     typed = u.typed_data(
         u.APPROVE_BUILDER_FEE, u.approve_builder_fee_message(BUILDER, 30, NONCE, is_mainnet=True)
     )
-    sig = u._sign_for_tests(SDK_TEST_KEY, typed)
+    sig = sign_typed(SDK_TEST_KEY, typed)
     with pytest.raises(SignRefused, match="not to the account"):
         u.check_signed(typed, sig, AGENT)
     other = u.typed_data(
@@ -149,10 +139,11 @@ def test_a_signature_from_another_wallet_is_refused_before_posting() -> None:
 
 
 def test_the_digest_is_what_the_wallet_signs() -> None:
-    typed = u.typed_data(u.APPROVE_AGENT, u.approve_agent_message(AGENT, "tool", NONCE, is_mainnet=True)[0])
+    message = u.approve_builder_fee_message(BUILDER, 10, NONCE, is_mainnet=True)
+    typed = u.typed_data(u.APPROVE_BUILDER_FEE, message)
     d = u.digest(typed)
     assert len(d) == 32
-    sig = u._sign_for_tests(SDK_TEST_KEY, typed)
+    sig = sign_typed(SDK_TEST_KEY, typed)
     assert Account._recover_hash(d, vrs=(sig["v"], int(sig["r"], 16), int(sig["s"], 16))) == ME
 
 
@@ -169,33 +160,24 @@ def test_max_fee_rate_refuses(fee) -> None:
         u.max_fee_rate(fee)
 
 
-@pytest.mark.parametrize("name", ["", "a" * 17, "tool name", "tôol", 5])
-def test_agent_names_are_plain(name) -> None:
-    with pytest.raises(SignRefused, match="agent name"):
-        u.approve_agent_message(AGENT, name, NONCE, is_mainnet=True)
-
-
 def test_addresses_and_networks_are_checked() -> None:
     with pytest.raises(SignRefused, match="lowercase"):
         u.approve_builder_fee_message(BUILDER.upper().replace("0X", "0x"), 30, NONCE, is_mainnet=True)
     with pytest.raises(SignRefused, match="bool"):
         u.approve_builder_fee_message(BUILDER, 30, NONCE, is_mainnet="Mainnet")
-    with pytest.raises(SignRefused, match="approvals"):
+    with pytest.raises(SignRefused, match="not the approval"):
         u.typed_data("HyperliquidTransaction:UsdSend", {"signatureChainId": "0x66eee"})
 
 
-def test_nothing_in_the_package_calls_the_test_only_signer() -> None:
+def test_the_package_signs_only_through_the_checked_signer() -> None:
     src = Path(u.__file__).parent
     callers = []
     for f in sorted(src.rglob("*.py")):
         for node in ast.walk(ast.parse(f.read_text())):
             if isinstance(node, ast.Attribute | ast.Name) and getattr(
                 node, "attr", getattr(node, "id", "")
-            ) in (
-                "_sign_for_tests",
-                "_sign_unchecked",
-            ):
+            ) in ("sign_message", "sign_typed_data", "unsafe_sign_hash", "signHash", "_sign_unchecked"):
                 callers.append(f"{f.name}:{node.lineno}")
-    # The only mention allowed is l1sign's own call from sign_l1_action, after check_action.
+    # Allowed: `_sign_unchecked`'s own signature, and its one call, from sign_l1_action after check_action.
     assert callers == [c for c in callers if c.startswith("l1sign.py:")], callers
-    assert len(callers) == 1, callers
+    assert len(callers) == 2, callers

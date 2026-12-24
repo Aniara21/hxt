@@ -15,7 +15,7 @@ The invariants, on the fake's true state at exit:
 6. at any end, of any code, no send of the run can still land;
 7. no stop is given up while a settled read shows its size bare: an order or cancel whose end says UNPROTECTED (so
    its last read succeeded), and not ALERT_RESENT after OWED_READS stops sent again, had a stop of that size reach the venue, or one the venue refused. A stop whose answer was
-   lost, or whose send was cut, is sent again (the eighth to tenth reads). `hxt protect` alone never sends its stop
+   lost, or whose send was cut, is sent again (the eighth to tenth rounds). `hxt protect` alone never sends its stop
    again (the design), and is not held to this. Nor is a run with a definite answer that the venue never applies
    (`ok_late`, `waiting_late`, `tp_refused_late` past their expiry): that breaks T3, and the tool waits it out once
    and ends 5.
@@ -87,9 +87,9 @@ WAIT_MS = v1.EXPIRES_MS + v1.SKEW_MS + 2_000
 # a read that fails while a stop is owed is taken again OWED_READ_GAP_S later (the design rule), so a fault that
 # fails a read may keep a position bare that much longer; the full sweep found the bound without it
 # only a fault that fails a read without losing a send; refused, key_refused and interrupt_before on a read are no-ops,
-# and the slack they bought hid a 2 s stall (the fourteenth read, (A)). interrupt_read fails a read (a Ctrl-C on an
+# and the slack they bought hid a 2 s stall (the fourteenth round, (A)). interrupt_read fails a read (a Ctrl-C on an
 # owed read counts as one more failed read) and loses no send: billed as a lost send it hid a 13 s stall (the
-# fifteenth read, (A))
+# fifteenth round, (A))
 READ_FAILS = ("error", "interrupt_read")
 # the part of WAIT_MS that is not the sleep the design writes (until + SKEW_MS + 1000): the calls around that sleep
 WAIT_CALLS_MS = WAIT_MS - (v1.EXPIRES_MS + v1.SKEW_MS + 1_000)
@@ -132,7 +132,7 @@ CASES: list[tuple[Scenario, Callable, Setup, int]] = [
     (Scenario("ioc_part", ioc_fill=D("0.5")), _order(), None, 0),
     (Scenario("ioc_part_linger", ioc_fill=D("0.5"), children_linger=True), _order(), None, 0),
     (Scenario("nonce_ahead", nonce_ahead_ms=15_000), _order(), None, 0),
-    # a part fill under a nonce ahead of the clock: the wait for a lost stop is bare (the seventeenth read)
+    # a part fill under a nonce ahead of the clock: the wait for a lost stop is bare (the seventeenth round)
     (Scenario("nonce_ahead_part", nonce_ahead_ms=15_000, ioc_fill=D("0.5")), _order(), None, 0),
     (Scenario("ioc_none", ioc_fill=D(0)), _order(), None, 0),
     (Scenario("ioc_rests", ioc_fill=D("0.5"), ioc_rests=True), _order(), None, 0),
@@ -149,17 +149,17 @@ CASES: list[tuple[Scenario, Callable, Setup, int]] = [
     (Scenario("watch_nocloid", rest_fill_at={1: D("0.5")}, listing_no_cloid=True), _order(tif="Alo", limit_px=D(349), watch=WATCH), None, 5),
     (Scenario("watch_drop", rest_fill_at={1: D("0.5")}, drop_entry_at_poll=2), _order(tif="Alo", limit_px=D(349), watch=WATCH), None, 5),
     (Scenario("ioc_rests_nocloid", ioc_fill=D("0.5"), ioc_rests=True, listing_no_cloid=True), _order(), None, 0),
-    # the fourth read: T1, T2 and T8 false, each with the defence the trust list names
+    # the fourth round: T1, T2 and T8 false, each with the defence the trust list names
     (Scenario("ioc_rests_hidden", ioc_fill=D("0.5"), ioc_rests=True, drop_entry_always=True), _order(), None, 0),
     (Scenario("ioc_rests_wrong", ioc_fill=D("0.5"), ioc_rests=True, listing_wrong_cloid=True), _order(), None, 0),
     (Scenario("watch_hidden", rest_fill_at={1: D("0.5")}, drop_entry_always=True, status_unknown=True), _order(tif="Alo", limit_px=D(349), watch=WATCH), None, 5),
-    # the fifth read: both sources blind with no fill to show the entry (T1/T2 and T8), an answer "filled" in full over
+    # the fifth round: both sources blind with no fill to show the entry (T1/T2 and T8), an answer "filled" in full over
     # a remainder (T1 and T3), and a live order under a status other than "open" (T1 and T8)
     (Scenario("watch_blind", drop_entry_always=True, status_unknown=True), _order(tif="Alo", limit_px=D(349), watch=WATCH), None, 5),
     (Scenario("ioc_rests_blind", ioc_fill=D(0), ioc_rests=True, drop_entry_always=True, status_unknown=True), _order(), None, 0),
     (Scenario("ioc_filled_answer", ioc_fill=D("0.5"), ioc_rests=True, drop_entry_always=True, answer_filled_full=True), _order(), None, 0),
     (Scenario("ioc_rests_triggered", ioc_fill=D("0.5"), ioc_rests=True, drop_entry_always=True, status_as="triggered"), _order(), None, 0),
-    # the sixth read: "filled" with size left (T1 and T8), an applied entry answered rejected (T1 and T3)
+    # the sixth round: "filled" with size left (T1 and T8), an applied entry answered rejected (T1 and T3)
     (Scenario("ioc_rests_filled_status", ioc_fill=D("0.5"), ioc_rests=True, drop_entry_always=True, status_as="filled"), _order(), None, 0),
     (Scenario("ioc_rests_rejected", ioc_fill=D("0.5"), ioc_rests=True, drop_entry_always=True, answer_rejected=True), _order(), None, 0),
     (Scenario("protect_bare", prior=D(2)), _protect, None, 0),
@@ -264,10 +264,10 @@ def run_one(sc, run, setup, every_s, faults) -> list[str]:
     # each send whose fate is unknown is waited out before a read can say it did not land and it is sent again, and
     # each failed owed read waits OWED_READ_GAP_S
     # a fault is billed only where it acts: a lost send on a send, a failed read on a read; on the other kind of call
-    # the fake ignores it, and the slack it bought hid a stall of one expiry (the sixteenth read, (A)). Lost sends are
+    # the fake ignores it, and the slack it bought hid a stall of one expiry (the sixteenth round, (A)). Lost sends are
     # billed the bare sleep that ran after the first of them, with the calls around it, and at most one wait each:
     # the expiry the design writes, the nonce ahead of the clock by nonce_ahead_ms, plus EXPIRES_MS. A lump per lost
-    # send hid a 13 s stall where the wait ran covered (the seventeenth and eighteenth reads, (A)); a stall before the
+    # send hid a 13 s stall where the wait ran covered (the seventeenth and eighteenth rounds, (A)); a stall before the
     # first lost send is never billed
     sends = [n for n, f in faults.items() if n in fake.send_calls and f in LOST]
     reads = [f for n, f in faults.items() if n <= fake.n and n not in fake.send_calls]

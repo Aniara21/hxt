@@ -1,6 +1,6 @@
-"""Each finding of the adversarial read of the signer (2026-12-14), pinned fixed.
+"""Each finding of a round of checks on the signer (2026-12-14), pinned fixed.
 
-The reviewer's tests showed the old behaviour; these assert the behaviour after the fix, on the same inputs.
+Earlier tests showed the old behaviour; these assert the behaviour after the fix, on the same inputs.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 from decimal import Decimal as D
 
 import pytest
-from tests.conftest import SDK_TEST_KEY
+from tests.conftest import SDK_TEST_KEY, sign_typed
 from tests.test_usersign import _published_typed
 
 from hxt import l1sign
@@ -27,7 +27,7 @@ def _account() -> str:
 
 @pytest.mark.parametrize("flag", ["False", "True", 1, 0, None])
 def test_l1_network_flag_must_be_a_bool(flag):
-    action = l1sign.schedule_cancel_action(None)
+    action = l1sign.cancel_action([(110005, 5)])
     with pytest.raises(SignRefused, match="bool"):
         l1sign.sign_l1_action(SDK_TEST_KEY, action, NONCE, is_mainnet=flag)
     with pytest.raises(SignRefused, match="bool"):
@@ -35,7 +35,7 @@ def test_l1_network_flag_must_be_a_bool(flag):
 
 
 def test_u64_bounds_refuse_instead_of_crashing():
-    action = l1sign.schedule_cancel_action(None)
+    action = l1sign.cancel_action([(110005, 5)])
     l1sign.sign_l1_action(SDK_TEST_KEY, action, 2**64 - 1, is_mainnet=True)  # the largest u64 signs
     for nonce, exp in ((2**64, None), (NONCE, 2**64)):
         with pytest.raises(SignRefused):
@@ -43,23 +43,21 @@ def test_u64_bounds_refuse_instead_of_crashing():
     with pytest.raises(SignRefused):
         u.approve_builder_fee_message(BUILDER, 30, 2**64, is_mainnet=True)
     with pytest.raises(SignRefused):
-        u.approve_agent_message(BUILDER, None, 2**64, is_mainnet=True)
-    with pytest.raises(SignRefused):
-        l1sign.schedule_cancel_action(2**64)
+        l1sign.cancel_action([(110005, 2**64)])
 
 
 def test_check_signed_refuses_a_transfer_the_account_signed():
     typed = _published_typed("HyperliquidTransaction:UsdSend")
-    sig = u._sign_for_tests(SDK_TEST_KEY, typed)
+    sig = sign_typed(SDK_TEST_KEY, typed)
     assert u.recover(typed, sig).lower() == _account()  # it does recover to the account...
-    with pytest.raises(SignRefused, match="not one of the approvals"):
+    with pytest.raises(SignRefused, match="not the approval"):
         u.check_signed(typed, sig, _account())  # ...and is still refused
 
 
 def test_check_signed_refuses_extra_or_missing_message_keys_and_a_changed_domain():
     msg = u.approve_builder_fee_message(BUILDER, 30, NONCE, is_mainnet=True)
     typed = u.typed_data(u.APPROVE_BUILDER_FEE, msg)
-    sig = u._sign_for_tests(SDK_TEST_KEY, typed)
+    sig = sign_typed(SDK_TEST_KEY, typed)
     u.check_signed(typed, sig, _account())  # the real one passes
     extra = {**typed, "message": {**msg, "destination": BUILDER}}
     missing = {**typed, "message": {k: v for k, v in msg.items() if k != "type"}}

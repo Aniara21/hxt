@@ -61,6 +61,30 @@ def text(r):
 # --- what covers -------------------------------------------------------------------------------------------------
 
 
+def test_a_stop_with_a_fixed_size_is_named_as_not_counted():
+    lines = "\n".join(book(2, row(sz="2", oid=77)).lines())
+    assert "UNPROTECTED" in lines and "oid 77" in lines.split("UNPROTECTED")[1]
+    assert "fixed size" in lines.split("UNPROTECTED")[1]
+
+
+@pytest.mark.parametrize(
+    "pos, rows",
+    [
+        (2, [row(**WHOLE), row(sz="2")]),  # covered: nothing to explain
+        (2, []),  # no stop at all
+        (2, [row(side="B", sz="2")]),  # a stop that would open more
+        (2, [row(orderType="Take Profit Market", sz="2")]),
+        (0, [row(sz="2")]),
+        (
+            2,
+            [row(isPositionTpsl=True, sz="0.0", origSz="2")],
+        ),  # an order with nothing left has no size to name
+    ],
+)
+def test_the_fixed_size_note_is_only_for_a_closing_stop_on_a_bare_position(pos, rows):
+    assert "fixed size" not in "\n".join(book(pos, *rows).lines())
+
+
 def test_an_untriggered_whole_position_stop_on_the_closing_side_covers():
     p = WHOLE
     assert book(2, row(**p)).covered and book(-2, row(side="B", **p)).covered and book(0).covered
@@ -69,7 +93,7 @@ def test_an_untriggered_whole_position_stop_on_the_closing_side_covers():
 @pytest.mark.parametrize(
     "r",
     [
-        row(),  # a plain stop: it may be a child still listed after its parent went (the fourth read's 1)
+        row(),  # a plain stop: it may be a child still listed after its parent went (the fourth round's 1)
         row(orderType="Take Profit Market", **WHOLE),  # a take-profit is not a stop
         row(side="B", **WHOLE),  # the opening side
         row(sz="2", isPositionTpsl=True),  # a size the venue never lists on one: not the stop v1 knows

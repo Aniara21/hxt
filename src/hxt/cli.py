@@ -1,6 +1,7 @@
-"""The command line. Every command prints the builder-fee disclosure first. Nothing is sent to the exchange unless
-the configuration says `live = true` **and** the command line says `--live`; otherwise the command reads what it
-needs from `/info`, runs the guard, and prints the action it would send.
+"""The command line. Every command that reads the configuration prints which orders carry the builder fee. No order is
+sent unless the configuration says live = true and the command line says --live; otherwise the command reads what it
+needs from the venue, runs the guard, and prints the action it would send. approve-builder is separate: it sends the
+approval you sign in your wallet, whatever live says.
 
     hxt check   --config hxt.toml
     hxt order   --config hxt.toml --coin xyz:TSLA --buy --size 1 --limit 353.70 --tp 370 --sl 340:338 [--live]
@@ -10,7 +11,7 @@ needs from `/info`, runs the guard, and prints the action it would send.
 
 Exit codes: 0 done; 2 refused before anything was sent (the guard, the configuration, the kill switch); 3 a pegged
 entry ended partly filled and bracketed; 4 it flattened after a bracket failure; 5 it holds a position with no live
-stop over all of it (UNPROTECTED); 6 it stopped (an unknown outcome, a status stop, an unforeseen error); 7 (only
+whole-position stop (UNPROTECTED); 6 it stopped (an unknown outcome, a status stop, an unforeseen error); 7 (only
 `hxt order --watch`) a protect step did not end covered, so the watch could not run, and the command wound down with
 a stop still resting on the whole position (look -- protected, but the watch asked for is not running). A pegged
 run's last line always says what is open on the venue.
@@ -32,7 +33,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from hxt import approve, sessions, usersign, v1
+from hxt import __version__, approve, sessions, usersign, v1
 from hxt import config as cf
 from hxt import exchange as ex
 from hxt import markets as mk
@@ -133,15 +134,7 @@ def _trigger(text: str | None, what: str, *, limit_required: bool) -> od.Trigger
     return od.Trigger(_dec(trig, f"--{what}"), _dec(limit or trig, f"--{what} limit"))
 
 
-def _bracket(args: argparse.Namespace) -> od.Bracket | None:
-    if args.no_bracket:
-        if args.tp or args.sl:
-            raise SystemExit("--no-bracket with --tp/--sl: choose one")
-        return None
-    if not (args.tp or args.sl):
-        raise SystemExit(
-            "give --tp and/or --sl, or say --no-bracket: an entry is bracketed unless you opt out"
-        )
+def _bracket(args: argparse.Namespace) -> od.Bracket:
     return od.Bracket(
         tp=_trigger(args.tp, "tp", limit_required=False), sl=_trigger(args.sl, "sl", limit_required=True)
     )
@@ -188,12 +181,25 @@ class Session:
             self.deps.out(f"{why}; going on, since this command opens nothing")
 
 
+def _dex_index(info: InfoClient, dex: str) -> int:
+    """The dex's index at the start of a command. A name the venue does not list is a typing mistake here, so a refusal.
+    Later in the run the sender's own check of the dex decides (`Sender`)."""
+    body = info.post(mk.perp_dexs_request())
+    if dex not in mk.parse_perp_dexs(body)[1:]:
+        raise GuardRefused(
+            f"Hyperliquid lists no dex named {dex!r} (names are case sensitive, for example xyz)"
+        )
+    return mk.dex_index(body, dex)
+
+
 def _session(cfg: cf.Config, coin: str, deps: Deps) -> Session:
     if ":" not in coin:
-        raise SystemExit(f"{coin!r}: give a deployer market by its full name, dex:COIN")
+        raise SystemExit(
+            f"{coin!r}: give the full market name, for example xyz:NVDA; hxt markets --dex xyz lists them"
+        )
     dex = coin.split(":", 1)[0]
     info = _info(cfg, deps)
-    idx = mk.dex_index(info.post(mk.perp_dexs_request()), dex)
+    idx = _dex_index(info, dex)
     reads = InfoReads(
         info=info, account=cfg.account, dex=dex, perp_dex_index=idx,
         phase_of=lambda c: sessions.phase(c, deps.now(), cfg.sessions), watch=StatusWatch(frozenset({coin})),
@@ -394,7 +400,9 @@ def cmd_close(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
 def cmd_order(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     live = _live(cfg, args, deps)
     _header(cfg, deps, live)
-    if args.no_bracket or args.sl is None:
+    if args.no_bracket:
+        return _refuse(NO_BRACKET)
+    if args.sl is None:
         return _refuse(
             "an order needs --sl (the stop-loss): every entry goes out with its stop; --tp is optional"
         )
@@ -427,6 +435,10 @@ def cmd_order(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     deps.out(
         f"{market.coin}: oracle {market.oracle_px}, mark {market.mark_px}, session {phase.value}, held {position}"
     )
+    if not live and (
+        why := v1.other_side(position, is_buy=args.side == "buy")
+    ):  # live, v1.order refuses it and reports the position
+        raise GuardRefused(why)
     ids = secrets.token_hex(8)  # one session: the client ids printed are the ones sent
     try:
         action = od.single_shot(
@@ -440,6 +452,11 @@ def cmd_order(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     d = decisions[0]
     deps.out(f"guard: allowed (mark gap {d.mark_gap_bps:.1f} bp, limit gap {d.limit_gap_bps:.1f} bp)")
     deps.out("action: " + json.dumps(action))
+    if not live:
+        deps.out(
+            "if it fills, hxt also sends a stop of the whole position, unless one is there. After a full fill the venue can "
+            "then list two stops, this order's and that one: both can only reduce"
+        )
     if not _approval(cfg, s.reads.max_builder_fee, deps, refuse=live) or not live:
         return REFUSED_EXIT if live else 0
     r = v1.order(
@@ -458,6 +475,7 @@ def _open_on_venue(engine: PeggedEntry, s: Session, *, read: bool = True) -> str
     return engine.open_report(held)
 
 
+NO_BRACKET = "--no-bracket is refused: every entry goes out with its stop"
 EXPERIMENTAL = "experimental: works an order by inferring state; not for funds you cannot watch"
 
 
@@ -468,7 +486,9 @@ def cmd_peg(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     deps.out(EXPERIMENTAL)
     live = _live(cfg, args, deps)
     _header(cfg, deps, live)
-    if args.no_bracket or args.sl is None:
+    if args.no_bracket:
+        return _refuse(NO_BRACKET)
+    if args.sl is None:
         return _refuse("a pegged entry needs --sl TRIGGER:LIMIT (the stop-loss); --tp is optional")
     plan = PegPlan(
         coin=args.coin, is_buy=args.side == "buy", total_size=_dec(args.size, "--size"),
@@ -542,7 +562,7 @@ def cmd_markets(cfg: cf.Config, args: argparse.Namespace, deps: Deps) -> int:
     """Each listed market of a dex, its session class and its session now; two /info reads (40 weight)."""
     _header(cfg, deps, live=False)
     info = _info(cfg, deps)
-    idx = mk.dex_index(info.post(mk.perp_dexs_request()), args.dex)
+    idx = _dex_index(info, args.dex)
     listed = {
         c: m for c, m in mk.parse_meta_and_ctxs(info.post(mk.meta_and_ctxs_request(args.dex)), args.dex, idx).items()
         if not m.delisted
@@ -651,9 +671,10 @@ def _print_approval(cfg: cf.Config, deps: Deps) -> int:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="hxt", description=__doc__.split("\n\n")[0])
+    p.add_argument("--version", action="version", version=f"hxt {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    def common(sp: argparse.ArgumentParser, *, trade: bool) -> None:
+    def common(sp: argparse.ArgumentParser, *, trade: bool, sl: str = "") -> None:
         sp.add_argument("--config", type=Path, required=True)
         if trade:
             sp.add_argument("--coin", required=True, help="dex:COIN, e.g. xyz:TSLA")
@@ -662,15 +683,15 @@ def parser() -> argparse.ArgumentParser:
             side.add_argument("--sell", dest="side", action="store_const", const="sell")
             sp.add_argument("--size", required=True)
             sp.add_argument("--tp", help="take-profit TRIGGER or TRIGGER:LIMIT")
-            sp.add_argument("--sl", help="stop-loss TRIGGER:LIMIT (required for peg)")
-            sp.add_argument("--no-bracket", action="store_true", help="send the entry without TP/SL")
+            sp.add_argument("--sl", help=f"stop-loss, required: {sl}")
+            sp.add_argument("--no-bracket", action="store_true", help=argparse.SUPPRESS)  # always refused
             sp.add_argument(
                 "--live", action="store_true", help="sign and send (needs live = true in the config)"
             )
 
     common(sub.add_parser("check", help="read the configuration and the key; send nothing"), trade=False)
     o = sub.add_parser("order", help="one limit entry, bracketed in the same action")
-    common(o, trade=True)
+    common(o, trade=True, sl="TRIGGER (a market stop) or TRIGGER:LIMIT")
     o.add_argument("--limit", required=True)
     o.add_argument(
         "--tif", choices=("Gtc", "Alo", "Ioc"), default="Ioc", help="Ioc by default; others need --watch"
@@ -687,13 +708,13 @@ def parser() -> argparse.ArgumentParser:
     )
     common(st, trade=False)
     st.add_argument("--coin", required=True)
-    pr = sub.add_parser("protect", help="one position stop when the position has none over all of it")
+    pr = sub.add_parser("protect", help="one whole-position stop, when the position has none")
     common(pr, trade=False)
     pr.add_argument("--coin", required=True)
     pr.add_argument("--sl", required=True, help="stop-loss TRIGGER (a market stop) or TRIGGER:LIMIT")
     pr.add_argument("--tp", help="take-profit TRIGGER or TRIGGER:LIMIT")
     pr.add_argument("--live", action="store_true")
-    ca = sub.add_parser("cancel", help="protect what an entry filled, then cancel it")
+    ca = sub.add_parser("cancel", help="with --sl, protect what an entry filled; then cancel it")
     common(ca, trade=False)
     ca.add_argument("--coin", required=True)
     ca.add_argument("--cloid", required=True, help="the entry's client id, as hxt order printed it")
@@ -705,7 +726,7 @@ def parser() -> argparse.ArgumentParser:
     cl.add_argument("--coin", required=True)
     cl.add_argument("--live", action="store_true")
     g = sub.add_parser("peg", help=f"{EXPERIMENTAL}; a post-only entry that follows the touch")
-    common(g, trade=True)
+    common(g, trade=True, sl="TRIGGER:LIMIT")
     g.add_argument("--experimental", action="store_true", help="required: says you have read the line above")
     g.add_argument(
         "--every",

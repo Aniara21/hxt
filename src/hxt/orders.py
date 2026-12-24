@@ -16,6 +16,7 @@ Triggers fire on the venue's mark price. A triggered order fills at its limit `p
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -56,7 +57,8 @@ def round_sz(sz: Decimal, sz_decimals: int) -> Decimal:
 
 
 def new_cloid_factory(session: str | None = None) -> Callable[[], str]:
-    """Client order ids `0x` + an 8-byte random session + an 8-byte counter, unique across restarts."""
+    """Client order ids: the first 16 bytes of SHA-256 over an 8-byte random session and a counter, unique across
+    restarts. The venue shows them beside every fill, so a counter in clear would mark each order this tool sends."""
     s = session if session is not None else secrets.token_hex(8)
     if len(s) != 16 or any(c not in "0123456789abcdef" for c in s):
         raise PlanRefused("session must be 16 lowercase hex characters")
@@ -64,7 +66,7 @@ def new_cloid_factory(session: str | None = None) -> Callable[[], str]:
 
     def nxt() -> str:
         n[0] += 1
-        return f"0x{s}{n[0]:016x}"
+        return "0x" + hashlib.sha256(f"{s}:{n[0]}".encode()).hexdigest()[:32]
 
     return nxt
 

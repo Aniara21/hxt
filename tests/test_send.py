@@ -9,6 +9,7 @@ import httpx
 import pytest
 from tests.conftest import SDK_TEST_KEY
 
+import hxt
 from hxt import exchange as ex
 from hxt import l1sign
 from hxt import orders as od
@@ -136,7 +137,7 @@ def test_the_payload_is_signed_by_the_agent_and_posted_to_the_exchange(sender_pa
     action = entry()
     s.send(action)
     (req,) = seen
-    assert str(req.url) == sd.MAINNET_EXCHANGE and req.headers["user-agent"] == "hxt/0.0"
+    assert str(req.url) == sd.MAINNET_EXCHANGE and req.headers["user-agent"] == f"hxt/{hxt.__version__}"
     body = json.loads(req.content)
     assert list(body) == ["action", "nonce", "signature", "vaultAddress", "expiresAfter"]
     assert body["action"] == action and body["vaultAddress"] is None and body["expiresAfter"] is None
