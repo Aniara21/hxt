@@ -3,8 +3,10 @@ that v1 depends on and a true state the invariants are checked against.
 
 The rules it keeps:
 - a `normalTpsl` group's children are untriggered until the parent fully fills, and are cancelled with a parent
-  cancelled while partly filled (an IOC's remainder is such a cancel); the children are listed at the top level, sized
-  to the parent, which is the worst case for a parser;
+  cancelled while partly filled; the children are listed at the top level, sized to the parent, which is the worst case
+  for a parser;
+- an IOC that fills in part is not such a cancel: it ends `filled`, its `sz` the part that did not fill, and its children
+  go live at the parent's size (86 of 86 such entries of other accounts, read 2026-12-24);
 - a stop already through the mark is refused (`BadTriggerPx`), and in a group only that leg is refused;
 - a lost answer that lands later, but never after its expiry;
 - a fill between two reads;
@@ -107,6 +109,9 @@ class Scenario:
     )  # poll number -> fraction of a resting entry
     clock_skew_ms: int = 0  # the venue's clock minus the local one
     children_linger: bool = False  # a cancelled parent's untriggered children stay listed, never live
+    ioc_part_canceled: bool = (
+        False  # a part-filled IOC ends `canceled` and takes its children with it (never seen)
+    )
     ioc_rests: bool = (
         False  # an IOC's unfilled remainder rests: the venue's own rule forbids it, v1 must not trust it
     )
@@ -172,11 +177,12 @@ class FakeV1:
         return o
 
     def covered(self) -> bool:
-        """The true state: a live stop, not waiting on a parent, on the closing side, at least the position."""
+        """The true state: a live stop on the closing side, at least the position. An entry's own legs do not count, as
+        they do not for hxt: a run that ends 0 on them alone is a failure."""
         if self.pos == 0:
             return True
         return any(
-            o.status == "open" and o.kind == "sl" and o.reduce_only and o.is_buy == (self.pos < 0)
+            o.status == "open" and o.kind == "sl" and o.reduce_only and o.parent is None and o.is_buy == (self.pos < 0)
             and (o.sz >= abs(self.pos) or o.whole)
             for o in self.orders.values()
         )  # fmt: skip
@@ -198,6 +204,7 @@ class FakeV1:
             for c in self.orders.values():
                 if c.reduce_only and c.live and c is not o:
                     c.status = "canceled"
+            o.status = "filled"  # one larger than the position does not rest on after it
         if o.sz == 0:
             o.status = "filled"
             for c in self.orders.values():  # the parent filled in full: its children go live
@@ -465,7 +472,10 @@ class FakeV1:
             if tif == "Ioc":
                 self._fill(o, self.sc.ioc_fill)
                 if o.sz > 0 and not self.sc.ioc_rests:
-                    self._cancel(o)
+                    if o.filled and not self.sc.ioc_part_canceled:
+                        o.status = "filled"
+                    else:
+                        self._cancel(o)
             if self.sc.answer_rejected and not o.reduce_only:
                 statuses.append({"error": "Order could not immediately match against any resting orders."})
             elif self.sc.answer_filled_full and o.filled:

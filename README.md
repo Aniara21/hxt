@@ -161,8 +161,10 @@ wallet's key. Delete the `[builder]` table to pay the author nothing; everything
   order uses the leverage set on your account for that market. Check it on the venue's site first.
 - A stop can fail to fill. If price jumps more than 3 % past it (`max_exit_band_bps`), you may stay in the position.
 - After a full fill you may see two stops and two take-profits: the pair attached to the order, with a fixed size, and the pair
-  `hxt` adds for the whole position. All of them can only reduce. After a partial fill the venue cancels the attached pair, and `hxt`
-  sends its own a moment later.
+  `hxt` adds for the whole position. If the order fills only in part (the default kind, which doesn't rest), both pairs stay too,
+  and the attached one keeps the order's full size. If a resting order is cancelled after a part fill, its attached pair goes with
+  it and the pair `hxt` added stays. All of them can only reduce.
+  [More on this, with a check that needs no key](docs/part-filled-stop.md).
 - `hxt` counts only a stop set on the whole position, the kind that follows its size. A stop with a fixed size shows as
   `UNPROTECTED`, even if it matches your position today.
 - `hxt` checks that a stop covers your size, not that its price makes sense.

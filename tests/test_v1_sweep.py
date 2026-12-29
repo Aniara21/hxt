@@ -130,7 +130,8 @@ Setup = Callable[[FakeV1], None] | None
 CASES: list[tuple[Scenario, Callable, Setup, int]] = [
     (Scenario("ioc_full"), _order(), None, 0),
     (Scenario("ioc_part", ioc_fill=D("0.5")), _order(), None, 0),
-    (Scenario("ioc_part_linger", ioc_fill=D("0.5"), children_linger=True), _order(), None, 0),
+    (Scenario("ioc_part_canceled", ioc_fill=D("0.5"), ioc_part_canceled=True), _order(), None, 0),
+    (Scenario("ioc_part_linger", ioc_fill=D("0.5"), ioc_part_canceled=True, children_linger=True), _order(), None, 0),
     (Scenario("nonce_ahead", nonce_ahead_ms=15_000), _order(), None, 0),
     # a part fill under a nonce ahead of the clock: the wait for a lost stop is bare (the seventeenth round)
     (Scenario("nonce_ahead_part", nonce_ahead_ms=15_000, ioc_fill=D("0.5")), _order(), None, 0),

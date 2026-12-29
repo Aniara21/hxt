@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.5
+
+- An order that fills in part and does not rest no longer ends 6 with "may still rest and fill". The position had its stop; the
+  warning was false. If the venue's answer is lost or contradicts itself, it still ends 6.
+- The README was wrong about part fills: a default order keeps its attached take-profit and stop. They go when a resting order is
+  cancelled after a part fill.
+- New page: `docs/part-filled-stop.md`, on what happens to the attached stop after a part fill, with a small read-only script that
+  looks for a stop of the whole position. It needs no key and does not need `hxt`.
+
 ## 0.1.4
 
 - `UNPROTECTED` now names a stop with a fixed size when there is one, and says why it is not counted.

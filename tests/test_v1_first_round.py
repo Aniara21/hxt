@@ -44,7 +44,7 @@ def text(r):
 
 
 def test_1_a_lingering_child_of_a_cancelled_parent_is_not_cover():
-    fake = FakeV1(Scenario("linger", ioc_fill=D("0.5"), children_linger=True))
+    fake = FakeV1(Scenario("linger", ioc_fill=D("0.5"), ioc_part_canceled=True, children_linger=True))
     r = order(fake)
     assert fake.pos == D(1) and fake.covered() and r.code == v1.OK
     assert [a["grouping"] for a in fake.sent] == ["normalTpsl", "positionTpsl"]

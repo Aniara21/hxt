@@ -19,12 +19,14 @@ What v1 trusts the venue for (the comments and tests name these):
 - T3: an order answered `resting` or `filled` shows in the next read after its expiry;
 - T4: a TP/SL sent with size zero is of the whole position, whatever that becomes: it is listed with `isPositionTpsl`
   true and `sz` and `origSz` zero. One sent with a size is listed with `isPositionTpsl` false. A zero-size leg of an
-  entry that still rests looks like the first, and is named in the entry's `children`; when the entry goes, its
+  entry that still rests looks like the first, and is named in the entry's `children`; when that entry is cancelled, its
   legs go with it. hxt's own legs carry a size and never look like cover (other accounts' orders, read 2026-12-22);
 - T5: a stop's `orderType` is "Stop Market" or "Stop Limit";
 - T6: no action is applied after its `expiresAfter`;
 - T7: an answer whose `status` is not `ok` applied nothing;
-- T8: `orderStatus` names a resting order "open", and answers unknownOid only when no such order exists;
+- T8: `orderStatus` names a resting order "open", and answers unknownOid only when no such order exists. An order that
+  filled in part and ended at once, as an IOC does, is "filled" with the rest as its `sz` (other accounts' orders, read
+  2026-12-24): that is believed only when the entry's own answer in this run gives the same fill;
 - T9: two equal position reads around the listing bound a consistent book;
 - T10: `l2Book`'s `time` is the venue's clock;
 - T11: a cancel answered `success` is applied by the next read after its expiry;
@@ -322,6 +324,7 @@ class _Run:
         None  # the client id of the entry this command sent or cancels: every end reads it gone
     )
     entry_oid: int | None = None  # the entry's oid from its answer: the listing is also matched on it
+    entry_filled: Decimal | None = None  # the size its answer said was filled at once
     entry_sent: bool = False  # this run sent the entry (an `order`, not a `cancel` of one named by the user)
     entry_done: bool = False  # the whole action was refused (T7): no orderStatus at the end
     live_ids: set[str] = field(
@@ -402,6 +405,16 @@ class _Run:
             and any(not o.reduce_only and o.cloid is None for o in b.orders)
         )
 
+    def doubts(self, st: ex.OrderState) -> bool:
+        """Whether "filled" is not believed for this run's entry. With nothing left it is. With a part left it is the
+        end of an order that filled in part at once (T8), believed only when the entry's answer gave the same fill. After a
+        `resting` or a lost answer, and for an entry only named to `cancel`, it is not: that entry may rest."""
+        if st.status != "filled" or st.remaining_sz == 0:
+            return False
+        if not 0 < st.remaining_sz < st.orig_sz:
+            return True
+        return self.entry_filled != st.orig_sz - st.remaining_sz
+
     def owe_wait(self) -> None:
         until = max(self.waiting_until, self.cancel_until)
         if until:
@@ -435,8 +448,10 @@ class _Run:
             try:
                 st = self.v.order_state(c)
                 self.out(f"  {c}: {'unknown to the venue' if st is None else st.status}")
+                # a leg that is "filled" with a size left is not one this run knows the end of
+                left = st is not None and st.status == "filled" and st.remaining_sz != 0
                 if st is not None and (
-                    not _gone(st.status) or (st.status == "filled" and st.remaining_sz != 0)
+                    not _gone(st.status) or (self.doubts(st) if c == self.entry else left)
                 ):
                     self.live_ids.add(c)
             except (*READ_ERRORS, ValueError) as exc:
@@ -778,6 +793,8 @@ def _after_entry(
         leg_refused = any(isinstance(o, ex.Rejected) for o in outcomes[1:])
         if outcomes and isinstance(outcomes[0], (ex.Resting, ex.Filled)):
             run.entry_oid = outcomes[0].oid
+        if outcomes and isinstance(outcomes[0], ex.Filled):
+            run.entry_filled = outcomes[0].total_sz
     b = run.book()
     shown = b.position != prior or run.rests(b)
     if answer is not _LOST and outcomes and isinstance(outcomes[0], (ex.Resting, ex.Filled)) and not shown:
@@ -893,7 +910,7 @@ def _status_open(run: _Run, entry_id: str) -> str | None:
         return f"its orderStatus was not read: {type(exc).__name__}"
     if st is None:
         return "the venue does not know it: it never landed, or it rests where neither the listing nor orderStatus shows it"
-    if st.status == "filled" and st.remaining_sz != 0:  # filled leaves no size: any other is not believed
+    if run.doubts(st):
         return f"its orderStatus is filled with {st.remaining_sz} left"
     return None if _gone(st.status) else f"its orderStatus is {st.status}"
 

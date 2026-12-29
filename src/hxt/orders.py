@@ -3,9 +3,10 @@
 **Every entry is bracketed** unless the user turns brackets off. The venue offers two ways, and they differ where it
 matters (its TP/SL page):
 
-- `normalTpsl` ties a TP and an SL to a parent order. The children are placed only if the parent fills **fully**;
-  if a partly filled parent is cancelled, the children are cancelled too. So it suits a single-shot entry that is
-  never repriced: one action carries the entry, its bracket and the builder field.
+- `normalTpsl` ties a TP and an SL to a parent order. The children of a resting parent are placed only if it fills
+  **fully**; if a partly filled parent is cancelled, they are cancelled too. An IOC that fills in part is not cancelled:
+  it ends filled, and its children are placed at its full size (other accounts' orders, read 2026-12-24). So it suits a
+  single-shot entry that is never repriced: one action carries the entry, its bracket and the builder field.
 - `positionTpsl` ties them to the position. Sent with size zero (`whole`) it follows the position and closes all of it;
   sent with a size it is fixed, and the venue lists it as a plain stop. `v1.py` sends the first; `peg.py` sends the
   second after the first fill and resizes it after each.

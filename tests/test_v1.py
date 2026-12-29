@@ -288,6 +288,62 @@ def test_an_ioc_that_fills_in_part_is_protected_in_the_same_run():
     assert [a["grouping"] for a in fake.sent] == ["normalTpsl", "positionTpsl"]
 
 
+def test_an_ioc_that_fills_in_part_ends_quietly_while_the_venue_keeps_its_legs():
+    """The venue ends it `filled` with a size left, and its legs stay (86 of 86 such entries of other accounts, read
+    2026-12-24). It cannot fill again: no cancel, no "may still rest", and hxt's own stop is the cover."""
+    fake = FakeV1(Scenario("part", ioc_fill=D("0.5")))
+    r = order(fake)
+    text = "\n".join(r.lines)
+    assert r.code == v1.OK and "may still rest" not in text
+    assert not any(a["type"] == "cancelByCloid" for a in fake.sent)
+    legs = [o for o in fake.orders.values() if o.parent is not None]
+    assert legs and all(o.status == "open" and o.sz == D(2) for o in legs) and fake.covered()
+    for o in fake.orders.values():  # the cover is hxt's own stop: the legs alone are none
+        if o.parent is None and o.reduce_only:
+            o.status = "canceled"
+    assert not fake.covered()
+
+
+@pytest.mark.parametrize("fault", ["refused", "lost_dropped"])
+@pytest.mark.parametrize("flag", ["listing_no_cloid", "listing_wrong_cloid"])
+def test_cancel_does_not_call_a_resting_order_gone_on_filled_with_a_size_left(flag, fault):
+    """Grok, 2026-12-24: the listing shows the order under no id or another one, orderStatus names it filled with a size
+    left, and the cancel does not land (T2 and T8 false). The order still rests, so the end is not 0."""
+    from tests import test_v1_sweep as sw
+
+    run, setup = sw._cancel(D("0.5"))
+    sc = Scenario("cancel_part", status_as="filled", **{flag: True})
+    fake = FakeV1(sc)
+    setup(fake)
+    run(fake)
+    ends = []
+    for n in range(1, fake.n + 1):
+        f = FakeV1(sc, {n: fault})
+        setup(f)
+        r = run(f)
+        ends.append((n, r.code, bool(f._entries())))
+    if fault == "refused":  # a lost cancel is sent again and lands
+        assert any(rests for _, _, rests in ends)
+    assert not [e for e in ends if e[1] == v1.OK and e[2]], ends
+
+
+@pytest.mark.parametrize(
+    ("total", "left", "sent", "doubted"),
+    [
+        ("1", "1", True, False),  # the answer and orderStatus give the same fill
+        ("1.5", "1", True, True),  # they do not
+        (None, "1", True, True),  # a lost answer, or `resting`
+        (None, "1", False, True),  # an order only named to `cancel`: it may rest
+        ("1", "0", True, False),
+        (None, "2", False, True),  # nothing filled at all
+        ("3", "-1", True, True),
+    ],
+)
+def test_filled_with_a_size_left_is_believed_only_when_nothing_contradicts_it(total, left, sent, doubted):
+    run = v1._Run(None, "xyz:TSLA", entry_sent=sent, entry_filled=None if total is None else D(total))
+    assert run.doubts(ex.OrderState("filled", D(left), D(2))) is doubted
+
+
 def test_an_ioc_that_does_not_fill_exits_2_and_holds_nothing():
     fake = FakeV1(Scenario("none", ioc_fill=D(0)))
     r = order(fake)
