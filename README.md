@@ -11,13 +11,9 @@ curl -O https://raw.githubusercontent.com/Aniara21/hxt/main/docs/check_stop.py
 python3 check_stop.py YOUR_ACCOUNT_ADDRESS
 ```
 
-An example of what it prints:
+What it prints, on example data:
 
-```
-xyz:NVDA 2: stop on the whole position, trigger price 133.4
-xyz:TSLA 5: only fixed-size stops, 3 in total. They don't grow with the position
-xyz:AAPL -4: NO STOP on the exchange
-```
+![The two commands above, then three lines. xyz:NVDA 2: stop on the whole position, trigger price 133.4. xyz:TSLA 5: only fixed-size stops, 3 in total. They don't grow with the position. xyz:AAPL -4: NO STOP on the exchange.](docs/check_stop.gif)
 
 `hxt` itself is the order tool: it sends an order with its stop and take-profit, then reads your position back. The example config
 pays me, the author, 1 bp (0.01 %). Delete its `[builder]` table to pay me nothing; everything still works.
