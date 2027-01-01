@@ -1,5 +1,29 @@
 # hxt
 
+**Does your stock perp position on Hyperliquid have a stop that grows with it? Check with one file. No key, nothing to install
+except Python 3.**
+
+[Read the file](docs/check_stop.py) first. It sends your account address to `api.hyperliquid.xyz`, reads public data, and can't place
+an order.
+
+```
+curl -O https://raw.githubusercontent.com/Aniara21/hxt/main/docs/check_stop.py
+python3 check_stop.py YOUR_ACCOUNT_ADDRESS
+```
+
+An example of what it prints:
+
+```
+xyz:NVDA 2: stop on the whole position, trigger price 133.4
+xyz:TSLA 5: only fixed-size stops, 3 in total. They don't grow with the position
+xyz:AAPL -4: NO STOP on the exchange
+```
+
+`hxt` itself is the order tool: it sends an order with its stop and take-profit, then reads your position back. The example config
+pays me, the author, 1 bp (0.01 %). Delete its `[builder]` table to pay me nothing; everything still works.
+
+## The order tool
+
 **Trade stock and commodity perpetuals on Hyperliquid from your terminal, with stops that are checked, not assumed, and a
 guard that by default opens single stocks only in the regular US session.**
 
@@ -59,10 +83,13 @@ Fake trading bots that steal keys are common, and this is a new project from an 
 
 ## Start
 
-Python 3.11 or later (`python3 --version` tells you), on macOS or Linux, from a clone of this repository. It is not on PyPI: a
-package there with this name is not this tool.
+You need Python 3.11 or later, on macOS or Linux. Run `python3 --version` first: on a Mac it can say 3.9 even when a newer one is
+installed. If so, write `python3.11` (or the newer one you have) instead of `python3` in the line that makes the environment. With
+an older Python, pip stops at `No matching distribution found for annotated-types`: delete the `.venv` folder and start again with
+the newer one. `hxt` is not on PyPI: a package there with this name is not this tool.
 
 ```
+git clone https://github.com/Aniara21/hxt.git && cd hxt
 python3 -m venv .venv && . .venv/bin/activate
 pip install --require-hashes -r requirements.lock
 pip install --no-deps --no-build-isolation .

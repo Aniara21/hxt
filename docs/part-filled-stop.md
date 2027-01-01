@@ -12,13 +12,16 @@ The IOC count is small. Most of those orders were at least 90% filled, and in 83
 
 ## Look
 
-[`check_stop.py`](check_stop.py) reads public data. It needs no key and nothing installed except Python 3.
+[`check_stop.py`](check_stop.py) is one file. It needs no key and nothing installed except Python 3. Read it first. Then download it and run it:
 
 ```
+curl -O https://raw.githubusercontent.com/Aniara21/hxt/main/docs/check_stop.py
 python3 check_stop.py YOUR_ACCOUNT_ADDRESS
 ```
 
-It prints one line for each position on the `xyz` markets (US stocks and commodities). For the main perps, add `--dex ""`.
+It sends your address to `api.hyperliquid.xyz` and nowhere else, and it can't place an order.
+
+It prints one line for each position, on the main perps and on every HIP-3 group (`xyz`, `io`, `para` and so on). The first version read only the `xyz` markets: if you have that one, download it again.
 
 ```
 xyz:NVDA 2: stop on the whole position, trigger price 133.4
@@ -28,11 +31,12 @@ xyz:AAPL -4: NO STOP on the exchange
 
 It ends with exit code 0 if every position has a stop on the whole position, 1 if one doesn't, and 2 if it couldn't tell. So your own script can call it after an order.
 
-It doesn't check that the stop's price makes sense: look at the trigger price it prints. A trailing stop counts as a fixed-size one. Use your main account's address, not the API wallet's.
+It doesn't check that the stop's price makes sense: look at the trigger price it prints. A trailing stop counts as a fixed-size one. A stop with a limit price counts as a stop, though it may not fill if the price jumps. Use your main account's address, not the API wallet's. A sub-account has its own address: check each one separately.
 
-If you write the check yourself, three things are easy to miss:
+If you write the check yourself, four things are easy to miss:
 
 - Ask `frontendOpenOrders`, with the `dex`. `openOrders` doesn't say which orders are stops.
+- Without a `dex`, positions and open orders cover the main perps only. A stock perp is left out, with no error. So ask once for each group you trade.
 - A stop attached to an order that is still waiting protects nothing yet. It is listed under that order's `children`.
 - A stop on the whole position has `isPositionTpsl` true and size `0.0`. Zero doesn't mean it is empty: it means whatever you hold when it fires.
 
