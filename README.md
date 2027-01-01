@@ -3,7 +3,7 @@
 **Does your stock perp position on Hyperliquid have a stop that grows with it? Check with one file. No key, nothing to install
 except Python 3.**
 
-[Read the file](docs/check_stop.py) first. It sends your account address to `api.hyperliquid.xyz`, reads public data, and can't place
+[Read the file](https://github.com/Aniara21/hxt/blob/main/docs/check_stop.py) first. It sends your account address to `api.hyperliquid.xyz`, reads public data, and can't place
 an order.
 
 ```
@@ -13,7 +13,7 @@ python3 check_stop.py YOUR_ACCOUNT_ADDRESS
 
 What it prints, on example data:
 
-![The two commands above, then three lines. xyz:NVDA 2: stop on the whole position, trigger price 133.4. xyz:TSLA 5: only fixed-size stops, 3 in total. They don't grow with the position. xyz:AAPL -4: NO STOP on the exchange.](docs/check_stop.gif)
+![The two commands above, then three lines. xyz:NVDA 2: stop on the whole position, trigger price 133.4. xyz:TSLA 5: only fixed-size stops, 3 in total. They don't grow with the position. xyz:AAPL -4: NO STOP on the exchange.](https://raw.githubusercontent.com/Aniara21/hxt/main/docs/check_stop.gif)
 
 `hxt` itself is the order tool: it sends an order with its stop and take-profit, then reads your position back. The example config
 pays me, the author, 1 bp (0.01 %). Delete its `[builder]` table to pay me nothing; everything still works.
@@ -69,27 +69,36 @@ Fake trading bots that steal keys are common, and this is a new project from an 
   page](https://app.hyperliquid.xyz/API) says. `hxt` asks the venue whose key it was given, and refuses a main wallet's key or
   another account's. If the venue doesn't answer, `hxt` opens nothing, but still sends a stop, a cancel or a close. No tool should
   ever get your main wallet's key.
-- **What it can sign.** Orders and cancels, on HIP-3 markets only. [`l1sign.py`](src/hxt/l1sign.py) refuses everything else,
+- **What it can sign.** Orders and cancels, on HIP-3 markets only. [`l1sign.py`](https://github.com/Aniara21/hxt/blob/main/src/hxt/l1sign.py) refuses everything else,
   transfers and withdrawals included. You approve the fee in your own wallet.
 - **Where it connects.** Only `api.hyperliquid.xyz`, or the test network's address. No telemetry. A network monitor will show you.
-- **What it installs.** Three pinned packages, which bring others, plus the tools to build and test it.
-  [`requirements.lock`](requirements.lock) lists every one with its exact version and hash.
+- **What it installs.** Three pinned packages, which bring others. [`requirements.lock`](https://github.com/Aniara21/hxt/blob/main/requirements.lock)
+  lists every one with its exact version and hash, and the tools to build and test `hxt`. [Start](https://github.com/Aniara21/hxt#start) shows how
+  to install those.
 - **What can still go wrong.** A stolen API wallet key can lose your money in bad trades. Keep little in the account, give the key
   an expiry date, and remove it when you stop.
 
 ## Start
 
 You need Python 3.11 or later, on macOS or Linux. Run `python3 --version` first: on a Mac it can say 3.9 even when a newer one is
-installed. If so, write `python3.11` (or the newer one you have) instead of `python3` in the line that makes the environment. With
-an older Python, pip stops at `No matching distribution found for annotated-types`: delete the `.venv` folder and start again with
-the newer one. `hxt` is not on PyPI: a package there with this name is not this tool.
+installed. If so, write `python3.11` (or the newer one you have) instead of `python3` in the first line. With an older
+Python, pip stops at `No matching distribution found for hxt`: delete the `hxt-env` folder and start again with the newer one.
 
 ```
-git clone https://github.com/Aniara21/hxt.git && cd hxt
-python3 -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r requirements.lock
-pip install --no-deps --no-build-isolation .
-cp hxt.example.toml hxt.toml
+python3 -m venv hxt-env && . hxt-env/bin/activate
+pip install hxt
+curl -o hxt.toml https://raw.githubusercontent.com/Aniara21/hxt/v0.1.6/hxt.example.toml
+```
+
+The last line downloads the example config. [`hxt` on PyPI](https://pypi.org/project/hxt/) is uploaded from this repository by GitHub,
+under the PyPI account `hxtcli`. A package with a similar name is not this tool.
+
+`hxt` pins three packages, and pip picks the versions of the smaller ones below them. To get exactly the versions in
+`requirements.lock`, each checked by its hash, use these two lines instead of `pip install hxt`:
+
+```
+pip install --require-hashes -r https://raw.githubusercontent.com/Aniara21/hxt/v0.1.6/requirements.lock
+pip install --no-deps hxt==0.1.6
 ```
 
 Put your account address in `hxt.toml`, in lowercase. Then look around:
@@ -173,7 +182,7 @@ wallet's key. Delete the `[builder]` table to pay the author nothing; everything
    can't trade for you. Don't use the same key again: make a new one.
 4. **The fee.** The approval you signed stays on your account until you withdraw it, and `hxt` can't do that for you yet. It only sets
    a maximum: without your key nobody can charge it.
-5. **Your machine.** Last, because `hxt close` needs the key in it: delete `~/.hxt` and your `hxt.toml`, then `pip uninstall hxt`.
+5. **Your machine.** Last, because `hxt close` needs the key in it: delete `~/.hxt`, your `hxt.toml` and the `hxt-env` folder.
 
 ## Know before you trade
 
@@ -187,7 +196,7 @@ wallet's key. Delete the `[builder]` table to pay the author nothing; everything
   `hxt` adds for the whole position. If the order fills only in part (the default kind, which doesn't rest), both pairs stay too,
   and the attached one keeps the order's full size. If a resting order is cancelled after a part fill, its attached pair goes with
   it and the pair `hxt` added stays. All of them can only reduce.
-  [More on this, with a check that needs no key](docs/part-filled-stop.md).
+  [More on this, with a check that needs no key](https://github.com/Aniara21/hxt/blob/main/docs/part-filled-stop.md).
 - `hxt` counts only a stop set on the whole position, the kind that follows its size. A stop with a fixed size shows as
   `UNPROTECTED`, even if it matches your position today.
 - `hxt` checks that a stop covers your size, not that its price makes sense.
@@ -200,4 +209,4 @@ wallet's key. Delete the `[builder]` table to pay the author nothing; everything
 Questions and problems: open an issue, or write to [@hxtcli](https://x.com/hxtcli) on X. Issues are public: remove your account address
 and order ids first.
 
-Not affiliated with Hyperliquid or any market deployer. HYPERLIQUID is a trademark of Hyper Foundation. Not financial advice. [MIT licence](LICENSE), no warranty.
+Not affiliated with Hyperliquid or any market deployer. HYPERLIQUID is a trademark of Hyper Foundation. Not financial advice. [MIT licence](https://github.com/Aniara21/hxt/blob/main/LICENSE), no warranty.

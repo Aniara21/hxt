@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hxt"
-version = "0.1.5"
+version = "0.1.6"
 description = "Trade HIP-3 stock and commodity perpetuals on Hyperliquid from your terminal: session-aware, with stops that are checked."
 readme = "README.md"
 license = "MIT"
@@ -16,6 +16,11 @@ dependencies = [
     "msgpack==1.2.4",
     "httpx==0.28.1",
 ]
+
+[project.urls]
+Source = "https://github.com/Aniara21/hxt"
+Changes = "https://github.com/Aniara21/hxt/blob/main/CHANGELOG.md"
+Security = "https://github.com/Aniara21/hxt/blob/main/SECURITY.md"
 
 [project.scripts]
 hxt = "hxt.cli:main"

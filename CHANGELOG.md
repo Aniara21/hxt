@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.6
+
+- `hxt` is on PyPI: `pip install hxt`. GitHub uploads it from this repository, with no stored password or token. The code is the same
+  as in 0.1.5.
+- The README's install steps no longer need a clone. It also shows how to install the exact versions in `requirements.lock`.
+- The stop check in `docs/` reads every group of markets, not only `xyz`, and says `UNKNOWN` if the position changes while it reads.
+
 ## 0.1.5
 
 - An order that fills in part and does not rest no longer ends 6 with "may still rest and fill". The position had its stop; the
